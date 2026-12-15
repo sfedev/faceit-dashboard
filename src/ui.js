@@ -16,3 +16,17 @@ document.addEventListener('pointermove',e=>{
   const r=c.getBoundingClientRect(); c.style.setProperty('--mx',(e.clientX-r.left)+'px'); c.style.setProperty('--my',(e.clientY-r.top)+'px');
 });
 
+
+/* ---------- Pestañas de la pantalla principal (una sección a la vez: menos ruido) ----------
+ * Los paneles ocultos conservan su ancho (no display:none) para que los gráficos midan bien. */
+function initTabs(){
+  const nav=$('#tabs'); if(!nav) return; const names=[...nav.querySelectorAll('button')].map(b=>b.dataset.tab);
+  const set=(t,push)=>{ if(!names.includes(t)) t=names[0];
+    document.querySelectorAll('.tabp').forEach(p=>p.classList.toggle('on',p.dataset.pane===t));
+    nav.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===t));
+    try{ sessionStorage.setItem('tab',t); }catch(e){}
+    if(push) history.replaceState(null,'','#'+t); reveal(); numbers(document.querySelector('.tabp.on')); };
+  nav.addEventListener('click',e=>{ const b=e.target.closest('button'); if(b){ set(b.dataset.tab,true); window.scrollTo({top:0,behavior:'smooth'}); } });
+  let saved=''; try{ saved=sessionStorage.getItem('tab')||''; }catch(e){}
+  set(location.hash.slice(1)||saved||names[0]);
+}

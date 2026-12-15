@@ -376,3 +376,11 @@ body.ig-on .wrap>*:not(#hero):not(#ingame){display:none!important}
 .ig-lobby{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:900px){.ig-lobby{grid-template-columns:1fr}}
 .ig-rem{padding:14px 20px;font-size:13px;display:grid;gap:5px}
 .ig-bar .mk:first-of-type b{left:auto;right:6px}
+
+/* Pestañas de la pantalla principal */
+.wrap{position:relative}
+.tabs{position:sticky;top:10px;z-index:30;display:flex;gap:4px;width:max-content;max-width:100%;overflow-x:auto;margin:16px 0 4px;padding:4px;border:1px solid var(--bd);border-radius:12px;background:rgba(11,13,16,.82);backdrop-filter:blur(10px)}
+.tabs button{all:unset;cursor:pointer;padding:9px 16px;border-radius:8px;font:700 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mu);transition:color .2s,background .2s}
+.tabs button:hover{color:#fff}.tabs button[aria-pressed=true]{color:#fff;background:linear-gradient(180deg,#ff6a1f,#ff5500);box-shadow:0 4px 14px -4px rgba(255,85,0,.6)}
+.tabp:not(.on){position:absolute;left:0;right:0;top:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none}
+.tabp .sec-title:first-child{margin-top:22px}

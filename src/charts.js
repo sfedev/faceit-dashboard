@@ -42,10 +42,9 @@ function renderKPIs(){
   $('#kpis').innerHTML=defs.map((d,i)=>{
     const v=avg(ms.map(d.fn)), dv=prev.length?avg(cur.map(d.fn))-avg(prev.map(d.fn)):null;
     const cls=dv===null||Math.abs(dv)<Math.pow(10,-d.dp)/2?'eq':dv>0?'up':'dn', arr=cls==='up'?'▲':cls==='dn'?'▼':'■';
-    const series=roll(ms.map(d.fn),5).slice(-60);
     return '<div class="glass kpi rv"><div class="lab">'+d.k+'</div><div class="val">'+N(v,d.p,d.suf)+'</div>'+
       (dv===null?'':'<div class="delta '+cls+'"><i>'+arr+'</i>'+(cls==='eq'?'±0':(dv>0?'+':'')+f(dv,d.dp))+(d.suf==='%'?' pp':'')+' <em>'+lab+'</em></div>')+
-      '<div class="spark">'+spark(series,d.col,i)+'</div></div>';
+      '</div>';
   }).join('');
   reveal($('#kpis')); numbers($('#kpis'));
 }

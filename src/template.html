@@ -15,28 +15,39 @@
 
   <main id="ingame" aria-live="polite"></main>
 
-  <section class="grid g4" id="kpis"></section>
+  <nav class="tabs rv" id="tabs" role="tablist" aria-label="Secciones">
+    <button data-tab="resumen">Resumen</button><button data-tab="rendimiento">Rendimiento</button><button data-tab="mapas">Mapas</button><button data-tab="objetivo">Objetivo</button><button data-tab="demos">Demos</button>
+  </nav>
 
-  <div class="sec-title rv"><h2>Tendencia</h2><span class="eyebrow">medias móviles · pasa el ratón</span></div>
-  <section class="grid g3" id="charts"></section>
+  <div class="tabp" data-pane="resumen">
+    <section class="grid g4" id="kpis"></section>
+    <div class="sec-title rv"><h2>Tendencia</h2></div>
+    <section class="grid g3" id="charts"></section>
+    <div class="sec-title rv"><h2>Últimas partidas</h2></div>
+    <section id="last"></section>
+  </div>
 
-  <div class="sec-title rv"><h2>Perfil de rol</h2><span class="eyebrow">radar · <b id="rscope"></b></span></div>
-  <section class="grid g-radar" id="roles"></section>
+  <div class="tabp" data-pane="rendimiento">
+    <div class="sec-title rv"><h2>Perfil de rol</h2><span class="eyebrow"><b id="rscope"></b></span></div>
+    <section class="grid g-radar" id="roles"></section>
+    <div class="sec-title rv"><h2>Utilidad, duelos y plan de mejora</h2></div>
+    <section class="grid g2" id="coach"></section>
+  </div>
 
-  <div class="sec-title rv"><h2>Map pool</h2><span class="eyebrow">click en un mapa para ver sus últimas partidas</span></div>
-  <section class="maps" id="maps"></section>
+  <div class="tabp" data-pane="mapas">
+    <div class="sec-title rv"><h2>Map pool</h2><span class="eyebrow">click en un mapa para ver sus partidas</span></div>
+    <section class="maps" id="maps"></section>
+  </div>
 
-  <div class="sec-title rv"><h2>Utilidad, duelos y plan de mejora</h2></div>
-  <section class="grid g2" id="coach"></section>
+  <div class="tabp" data-pane="objetivo">
+    <div class="sec-title rv"><h2>Road to Level 10</h2></div>
+    <section id="road"></section>
+  </div>
 
-  <div class="sec-title rv"><h2>Road to Level 10</h2><span class="eyebrow">simulador de objetivos · <b>tus partidas</b></span></div>
-  <section id="road"></section>
-
-  <div class="sec-title rv"><h2>Últimas partidas</h2></div>
-  <section id="last"></section>
-
-  <div class="sec-title rv"><h2>Highlights &amp; telemetría de demos</h2><span id="demoBadge"></span></div>
-  <section id="demos"></section>
+  <div class="tabp" data-pane="demos">
+    <div class="sec-title rv"><h2>Highlights &amp; telemetría de demos</h2><span id="demoBadge"></span></div>
+    <section id="demos"></section>
+  </div>
 
 </div>
 
