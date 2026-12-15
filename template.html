@@ -357,7 +357,6 @@ table.sc{margin-top:8px}table.sc td:first-child{text-transform:none}
   <div class="sec-title rv"><h2>Highlights &amp; telemetría de demos</h2><span id="demoBadge"></span></div>
   <section id="demos"></section>
 
-  <p class="legend" style="margin-top:34px">Datos: FACEIT Data API v4 · generado <span id="gen"></span> · <span class="mono">npm run update</span> para refrescar</p>
 </div>
 
 <div id="modal" class="modal" aria-hidden="true"></div>
@@ -1052,7 +1051,6 @@ function renderRoad(){
 
 /* ================= Boot ================= */
 function renderData(){ renderKPIs(); renderCharts(); renderRadar(); renderMaps(); renderCoach(); }
-$('#gen').textContent=new Date(D.generated).toLocaleString('es-ES');
 renderHero(); renderData(); renderRoad(); renderLast(); renderDemos(); reveal(); numbers($('#hero'));
 addEventListener('resize',syncFilter);
 </script>
