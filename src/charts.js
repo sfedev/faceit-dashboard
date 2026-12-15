@@ -12,7 +12,7 @@ function renderHero(){
    '<div class="meta"><span class="tag">NIVEL <b>'+D.level+'</b></span><span class="tag">PARTIDAS <b>'+M.length+'</b></span><span class="tag">MEJOR RACHA <b>'+L['Longest Win Streak']+'</b></span></div>'+
    '<div class="streak"><span class="eyebrow">Racha actual · <b class="'+(lastRes?'cy':'rd')+'">'+st+(lastRes?'W':'L')+'</b></span><div class="pills">'+
    last10.map((m,i)=>'<span class="pill '+(m.win?'w':'l')+'" style="animation-delay:'+(i*70+250)+'ms" title="'+m.map+' '+m.k+'/'+m.d+'">'+(m.win?'W':'L')+'</span>').join('')+'</div></div></div>'+
-   '<div class="hero-r"><div class="elo"><span class="eyebrow">ELO</span><b>'+N(D.elo)+'</b></div>'+
+   '<div class="hero-r"><div class="igwrap"><button class="igtab off" id="igtab" aria-disabled="true"><span>IN-GAME</span><em>SIN PARTIDA</em></button><button class="igsim" id="igsim" title="Simular una partida (solo servidor local)" hidden>SIM</button></div><div class="elo"><span class="eyebrow">ELO</span><b>'+N(D.elo)+'</b></div>'+
    '<div class="seg-ctl" id="filter" role="group" aria-label="Filtro de partidas">'+
    [[20,'ÚLTIMAS 20'],[50,'ÚLTIMAS 50'],['all','TODO']].map(([v,l])=>'<button data-f="'+v+'" aria-pressed="'+(FILTER===v)+'">'+l+'</button>').join('')+'<span class="thumb"></span></div></div>';
   $('#filter').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; FILTER=b.dataset.f==='all'?'all':+b.dataset.f; syncFilter(); renderData(); });

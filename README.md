@@ -12,3 +12,9 @@ Comandos: `npm run fetch` · `npm run demos` · `npm run build` · `npm run upda
 Código fuente del dashboard en `src/` (`template.html`, `styles.css` y módulos JS); `build.mjs` los inyecta inline y genera un único `dashboard.html`. Lógica de análisis compartida y testeada en `lib/` + `test/`.
 
 **Acceso privado:** la web pública se publica cifrada (AES-256-GCM, `encrypt-page.mjs`) y pide una contraseña. La contraseña está en el secreto `PAGE_PASSWORD` del repositorio y en tu `.env` local. Para cambiarla: `gh secret set PAGE_PASSWORD` y lanza el workflow.
+
+## Coach In-Game (pestaña IN-GAME)
+- `npm run setup-gsi` instala la Game State Integration de CS2 (`gamestate_integration_zhqdes_coach.cfg`, cada 0,25 s a `http://127.0.0.1:5177/api/gsi`, con token en `.env`). Reinicia CS2 tras instalarla.
+- `npm run serve` es el servidor único: dashboard (`/`), gestor de demos (`/manage`) y el coach (`/api/gsi`, `/api/gsi-stream`, `/api/lobby`).
+- La pestaña IN-GAME solo se habilita en local y mientras llegan datos de una partida (warmup/live, pulso < 10 s). En `dashboard.html` estático o GitHub Pages queda deshabilitada.
+- Probarla sin CS2: botón **SIM** junto a la pestaña, o `POST /api/gsi/simulate` (`{"scenario":"force|eco|full"}`, cabecera `X-Demo-Manager: 1`).

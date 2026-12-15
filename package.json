@@ -16,7 +16,8 @@
     "serve": "node serve.mjs",
     "test": "node --test",
     "watch": "node watch-demos.mjs",
-    "pack": "node radar-pack.mjs pack"
+    "pack": "node radar-pack.mjs pack",
+    "setup-gsi": "node setup-gsi.mjs"
   },
   "dependencies": {
     "@laihoe/demoparser2": "^0.42.3"

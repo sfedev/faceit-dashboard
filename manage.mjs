@@ -5,6 +5,7 @@ import http from 'http';
 import fs from 'fs';
 import path from 'path';
 import { spawn } from 'child_process';
+import { pathToFileURL } from 'url';
 
 const PORT = +process.argv[2] || 5178;
 const DEMOS = path.resolve('demos');
@@ -38,12 +39,12 @@ function listDemos() {
 
 const json = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); };
 
-http.createServer(async (req, res) => {
+export const handle = async (req, res) => {
   const u = new URL(req.url, 'http://x'), host = req.headers.host || '';
   if (!/^(localhost|127\.0\.0\.1):\d+$/.test(host)) { res.writeHead(403); return res.end('host'); }
   if (req.method !== 'GET') { const o = req.headers.origin; if ((o && !/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(o)) || req.headers['x-demo-manager'] !== '1') { res.writeHead(403); return res.end('origin'); } }
   try {
-    if (req.method === 'GET' && u.pathname === '/') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end(PAGE); }
+    if (req.method === 'GET' && (u.pathname === '/' || u.pathname === '/manage')) { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end(PAGE); }
     if (req.method === 'GET' && u.pathname === '/api/demos') return json(res, 200, { demos: listDemos(), job: { running: job.running, name: job.name, code: job.code } });
     if (req.method === 'GET' && u.pathname === '/api/job') return json(res, 200, job);
     if (req.method === 'PUT' && u.pathname === '/api/upload') {
@@ -78,7 +79,10 @@ http.createServer(async (req, res) => {
     }
     res.writeHead(404); res.end('404');
   } catch (e) { if (!res.headersSent) json(res, 500, { error: e.message }); }
-}).listen(PORT, '127.0.0.1', () => console.log(`Gestor de demos en http://localhost:${PORT}  (Ctrl+C para salir)`));
+};
+// Solo se abre su propio puerto si se ejecuta directamente (npm run manage). Con `npm run serve` va montado en http://localhost:5177/manage
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+  http.createServer(handle).listen(PORT, '127.0.0.1', () => console.log(`Gestor de demos en http://localhost:${PORT}  (Ctrl+C para salir)`));
 
 const PAGE = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Gestor de demos · zHqdes</title>
 <style>

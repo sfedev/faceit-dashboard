@@ -52,7 +52,7 @@ console.log('Radares oficiales incrustados: ' + (Object.keys(data.radars).join('
 // '<' escapado para que un valor del JSON nunca pueda cerrar el <script>
 const json = JSON.stringify(data).replace(/</g, '\\u003c');
 // Ensamblado: src/template.html + src/styles.css + módulos JS (en este orden) → un único dashboard.html autocontenido
-const JS_ORDER = ['core', 'data', 'ui', 'charts', 'demos', 'replay2d', 'simulator', 'app'];
+const JS_ORDER = ['core', 'data', 'ui', 'charts', 'demos', 'replay2d', 'simulator', 'ingame', 'app'];
 const read = f => fs.readFileSync(path.join('src', f), 'utf8');
 export function assemble(tpl, css, jsParts, json) {
   for (const m of ['/*__CSS__*/', '/*__JS__*/']) if (!tpl.includes(m)) throw new Error('src/template.html no contiene el marcador ' + m);
