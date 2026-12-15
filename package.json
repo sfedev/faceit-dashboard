@@ -15,7 +15,8 @@
     "manage": "node manage.mjs",
     "serve": "node serve.mjs",
     "test": "node --test",
-    "watch": "node watch-demos.mjs"
+    "watch": "node watch-demos.mjs",
+    "pack": "node radar-pack.mjs pack"
   },
   "dependencies": {
     "@laihoe/demoparser2": "^0.42.3"

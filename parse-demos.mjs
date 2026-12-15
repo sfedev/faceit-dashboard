@@ -58,10 +58,12 @@ const evDist = e => {
   if ([a.x, a.y, v.x, v.y].some(q => q === null || Number.isNaN(q))) return null;
   return +unitsToMeters(dist3d(a, v)).toFixed(1);
 };
-/** Alias anónimos por demo: solo se conserva el nombre del propio jugador (privacidad de terceros en el repositorio público). */
-function makeAlias() {
+/** Nombre mostrado de los demás jugadores. Por defecto, el real (la web publicada va cifrada y los datos se suben cifrados: ver radar-pack.mjs).
+ *  Con ANONYMIZE=1 se sustituyen por Teammate n / Enemy n. */
+const ANON = process.env.ANONYMIZE === '1';
+function makeAlias(names = new Map()) {
   const m = new Map(), c = { T: 0, E: 0 };
-  return (id, rel) => { if (!m.has(id)) { c[rel]++; m.set(id, (rel === 'T' ? 'Teammate ' : 'Enemy ') + c[rel]); } return m.get(id); };
+  return (id, rel) => { if (!m.has(id)) { c[rel]++; m.set(id, (!ANON && names.get(id)) || (rel === 'T' ? 'Teammate ' : 'Enemy ') + c[rel]); } return m.get(id); };
 }
 const UTIL = new Set(['hegrenade', 'inferno', 'molotov', 'incgrenade', 'incendiary']);
 
@@ -143,7 +145,9 @@ function parseOne(file) {
   const out = { file, map, date: fs.statSync(path.join(DEMOS, file)).mtime.toISOString(), rounds: 0, roundsWon: 0, roundsLost: 0,
     kills: [], deaths: [], weapons: {}, highlights: [], clutches: { attempts: 0, won: 0 }, multi: { k3: 0, k4: 0, k5: 0 }, roundsDetail: [], utility: [] };
   let prevEnd = -1, roundNo = 0;
-  const alias = makeAlias(), lobby = new Map(), meTotals = emptyTotals();
+  const names = new Map();
+  for (const e of ev) if (e.event_name === 'player_death') for (const k of ['user', 'attacker']) { const id = String(get(e, k + '_steamid')), n = get(e, k + '_name'); if (validId(id) && n && !names.has(id)) names.set(id, String(n)); }
+  const alias = makeAlias(names), lobby = new Map(), meTotals = emptyTotals();
 
   // Pre-pase: un único parseTicks con el fin del tiempo de compra de cada ronda (economía) y el instante previo a cada muerte mía (inventario, posiciones)
   const want = new Set();

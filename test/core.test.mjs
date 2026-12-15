@@ -150,13 +150,9 @@ test('cifrado: ida y vuelta en Node, descifrado con WebCrypto y contraseña inco
 });
 
 /* ---------- 6. Datos publicados: anonimato y coordenadas ---------- */
-test('data/demos-parsed.json: sin nombres de terceros y con coordenadas dentro del radar', { skip: !fs.existsSync('data/demos-parsed.json') }, () => {
+test('data/demos-parsed.json: coordenadas dentro del radar y sin steamids de terceros', { skip: !fs.existsSync('data/demos-parsed.json') }, () => {
   const J = JSON.parse(fs.readFileSync('data/demos-parsed.json', 'utf8'));
-  for (const demo of J.demos) {
-    for (const h of demo.highlights) for (const p of h.replay?.players || [])
-      assert.ok(p.me || /^(Teammate|Enemy) \d+$/.test(p.name), `nombre no anonimizado: ${p.name}`);
-    for (const pl of demo.lobbyBenchmarks?.players || []) assert.match(pl.alias, /^(Teammate|Enemy) \d+$/);
+  for (const demo of J.demos)
     for (const k of [...demo.kills, ...demo.deaths]) if (k.x != null) assert.ok(k.x >= -50 && k.x <= 1074 && k.y >= -50 && k.y <= 1074, 'coordenada fuera del radar');
-  }
   assert.ok(!JSON.stringify(J).match(/7656119\d{10}/g)?.some(id => id !== J.steamid), 'no debe haber steamids de terceros');
 });

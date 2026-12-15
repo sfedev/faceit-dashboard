@@ -14,3 +14,4 @@ demos/*.part
 .claude/
 _site/
 assets/radar/
+data/demos-parsed.json
