@@ -8,3 +8,5 @@ Dashboard estático (un solo `dashboard.html`) con tus estadísticas de FACEIT y
 - **Radares oficiales de CS2:** `assets/radar/` (extraídos de tu CS2 con `npm run radars`) se suben al repositorio para que la web pública muestre los radares reales.
 
 Comandos: `npm run fetch` · `npm run demos` · `npm run build` · `npm run update` · `npm run manage` · `npm run serve`
+
+**Acceso privado:** la web pública se publica cifrada (AES-256-GCM, `encrypt-page.mjs`) y pide una contraseña. La contraseña está en el secreto `PAGE_PASSWORD` del repositorio y en tu `.env` local. Para cambiarla: `gh secret set PAGE_PASSWORD` y lanza el workflow.

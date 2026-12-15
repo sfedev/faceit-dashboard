@@ -12,3 +12,4 @@ dashboard.html
 demos/.cache/
 demos/*.part
 .claude/
+_site/

@@ -30,11 +30,10 @@ jobs:
           FACEIT_API_KEY: ${{ secrets.FACEIT_API_KEY }}
       - name: Compilar dashboard
         run: node build.mjs
-      - name: Preparar sitio
-        run: |
-          mkdir _site
-          cp dashboard.html _site/index.html
-          touch _site/.nojekyll
+      - name: Cifrar con contraseña y preparar sitio
+        run: node encrypt-page.mjs
+        env:
+          PAGE_PASSWORD: ${{ secrets.PAGE_PASSWORD }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
