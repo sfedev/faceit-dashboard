@@ -6,14 +6,16 @@
 import fs from 'fs';
 import path from 'path';
 import zlib from 'zlib';
+import crypto from 'crypto';
 import { createRequire } from 'module';
 import { toRadar } from './maps.mjs';
+import { TICKRATE, OVERPEEK_TICKS, OVERPEEK_RADIUS, UNUSED_UTIL_AFTER, NOFIRE_WINDOW, dist3d, unitsToMeters, normWeapon, isGrenadeOrKnife,
+  analyzeRound, classifyBuy, coordinationFlag, aggregate, emptyTotals, addRound, mergeTotals } from './lib/analysis.mjs';
 
 const require = createRequire(import.meta.url);
 const DEMOS = 'demos';
 const CACHE = path.join(DEMOS, '.cache');
 const OUT = 'data/demos-parsed.json';
-const TICKRATE = 64;   // CS2 FACEIT: 64 ticks/s
 const STEP = 16;       // snapshot cada 16 ticks (0.25 s)
 
 let dp;
@@ -48,6 +50,19 @@ const get = (e, k, ...alts) => { for (const key of [k, ...alts]) if (e[key] !== 
 const num = v => (v === undefined || v === null || v === '' ? null : Number(v));
 const teamOf = v => { if (v === 2 || v === 3) return v; const s = String(v ?? '').toUpperCase(); return s === 'T' || s === '2' ? 2 : s === 'CT' || s === '3' ? 3 : null; };
 const wname = w => String(w || '').replace(/^weapon_/, '');
+const validId = v => (v && v !== 'undefined' && v !== 'null' && v !== '0' ? v : null);
+const r4 = v => (v == null ? null : +Number(v).toFixed(4));
+/** Distancia 3D atacante→víctima de un player_death, en metros */
+const evDist = e => {
+  const a = { x: num(get(e, 'attacker_X')), y: num(get(e, 'attacker_Y')), z: num(get(e, 'attacker_Z')) }, v = { x: num(get(e, 'user_X')), y: num(get(e, 'user_Y')), z: num(get(e, 'user_Z')) };
+  if ([a.x, a.y, v.x, v.y].some(q => q === null || Number.isNaN(q))) return null;
+  return +unitsToMeters(dist3d(a, v)).toFixed(1);
+};
+/** Alias anónimos por demo: solo se conserva el nombre del propio jugador (privacidad de terceros en el repositorio público). */
+function makeAlias() {
+  const m = new Map(), c = { T: 0, E: 0 };
+  return (id, rel) => { if (!m.has(id)) { c[rel]++; m.set(id, (rel === 'T' ? 'Teammate ' : 'Enemy ') + c[rel]); } return m.get(id); };
+}
 const UTIL = new Set(['hegrenade', 'inferno', 'molotov', 'incgrenade', 'incendiary']);
 
 /**
@@ -57,7 +72,7 @@ const UTIL = new Set(['hegrenade', 'inferno', 'molotov', 'incgrenade', 'incendia
  *   frames:  [[tSeg, [[x, y, yaw, vivo] | null, ...]]]   (un elemento por jugador, mismo orden)
  *   kills:   [{t, a, v, ax, ay, vx, vy, w, hs}]           (a/v = índice de jugador; t exacto de la baja)
  */
-function buildReplay(fp, mapKey, winStart, winEnd, roundEvents) {
+function buildReplay(fp, mapKey, winStart, winEnd, roundEvents, alias) {
   const ticks = [];
   for (let t = winStart; t <= winEnd; t += STEP) ticks.push(t);
   let rows = dp.parseTicks(fp, ['X', 'Y', 'yaw', 'team_num', 'health'], ticks);
@@ -74,7 +89,7 @@ function buildReplay(fp, mapKey, winStart, winEnd, roundEvents) {
     return rank(a) - rank(b);
   });
   const idx = new Map(ids.map((id, i) => [id, i]));
-  const players = ids.map(id => ({ name: first.get(id).name || id, team: teamOf(first.get(id).team_num) === 2 ? 'T' : 'CT', me: id === me }));
+  const players = ids.map(id => ({ name: id === me ? (first.get(id).name || 'zHqdes') : alias(id, teamOf(first.get(id).team_num) === myT ? 'T' : 'E'), team: teamOf(first.get(id).team_num) === 2 ? 'T' : 'CT', me: id === me }));
 
   const byTick = new Map();
   for (const r of rows) {
@@ -91,7 +106,24 @@ function buildReplay(fp, mapKey, winStart, winEnd, roundEvents) {
     return { t: +((e.tick - winStart) / TICKRATE).toFixed(2), a: idx.get(String(get(e, 'attacker_steamid'))) ?? -1, v: idx.get(String(get(e, 'user_steamid'))) ?? -1,
       ax, ay, vx, vy, w: wname(e.weapon), hs: !!e.headshot };
   });
-  return { tickrate: TICKRATE, step: STEP, dur: frames.length ? frames[frames.length - 1][0] : 0, players, frames, kills };
+  // Humos y molotovs activos (con su duración real si hay evento de expiración) y estado de la bomba
+  const T = tk => +((tk - winStart) / TICKRATE).toFixed(2), utils = [], bomb = [];
+  for (const e of roundEvents) {
+    const isS = e.event_name === 'smokegrenade_detonate', isM = e.event_name === 'inferno_startburn';
+    if (!isS && !isM) continue;
+    const [x, y] = toRadar(mapKey, num(get(e, 'x')), num(get(e, 'y'))); if (x === null) continue;
+    const exp = roundEvents.find(q => q.event_name === (isS ? 'smokegrenade_expired' : 'inferno_expire') && q.entityid === e.entityid && q.tick >= e.tick);
+    const dur = exp ? (exp.tick - e.tick) / TICKRATE : (isS ? 20 : 7);
+    if (e.tick > winEnd || e.tick + dur * TICKRATE < winStart) continue;
+    utils.push({ type: isS ? 'smoke' : 'molo', t: T(e.tick), x, y, dur: +dur.toFixed(1) });
+  }
+  const BT = { bomb_dropped: 'drop', bomb_pickup: 'pickup', bomb_planted: 'plant', bomb_defused: 'defuse' };
+  for (const e of roundEvents) {
+    if (!BT[e.event_name] || e.tick > winEnd) continue;
+    const [x, y] = toRadar(mapKey, num(get(e, 'user_X')), num(get(e, 'user_Y')));
+    bomb.push({ t: T(e.tick), type: BT[e.event_name], x, y, p: idx.get(String(get(e, 'user_steamid'))) ?? -1 });
+  }
+  return { tickrate: TICKRATE, step: STEP, dur: frames.length ? frames[frames.length - 1][0] : 0, players, frames, kills, utils, bomb };
 }
 
 function parseOne(file) {
@@ -100,7 +132,8 @@ function parseOne(file) {
   const map = header.map_name || 'unknown';
   const mapKey = map.replace(/^de_/, '');
   let ev = dp.parseEvents(fp, ['player_death', 'player_hurt', 'round_start', 'round_end', 'round_freeze_end',
-    'smokegrenade_detonate', 'flashbang_detonate', 'inferno_startburn', 'hegrenade_detonate', 'player_blind'], ['X', 'Y', 'team_num'], []);
+    'smokegrenade_detonate', 'flashbang_detonate', 'inferno_startburn', 'hegrenade_detonate', 'player_blind',
+    'smokegrenade_expired', 'inferno_expire', 'weapon_fire', 'bomb_planted', 'bomb_dropped', 'bomb_pickup', 'bomb_defused'], ['X', 'Y', 'Z', 'team_num'], []);
   if (!Array.isArray(ev)) ev = Object.values(ev || {});
   ev.sort((a, b) => (a.tick ?? 0) - (b.tick ?? 0));
   const starts = ev.filter(e => e.event_name === 'round_start').map(e => e.tick);
@@ -110,6 +143,18 @@ function parseOne(file) {
   const out = { file, map, date: fs.statSync(path.join(DEMOS, file)).mtime.toISOString(), rounds: 0, roundsWon: 0, roundsLost: 0,
     kills: [], deaths: [], weapons: {}, highlights: [], clutches: { attempts: 0, won: 0 }, multi: { k3: 0, k4: 0, k5: 0 }, roundsDetail: [], utility: [] };
   let prevEnd = -1, roundNo = 0;
+  const alias = makeAlias(), lobby = new Map(), meTotals = emptyTotals();
+
+  // Pre-pase: un único parseTicks con el fin del tiempo de compra de cada ronda (economía) y el instante previo a cada muerte mía (inventario, posiciones)
+  const want = new Set();
+  { let pe = -1; for (const en of ends) { const t0 = Math.max(-1, ...starts.filter(x => x < en.tick && x > pe)); pe = en.tick; if (t0 < 0) continue; want.add(Math.max(t0, ...freezeEnds.filter(t => t > t0 && t <= en.tick))); } }
+  for (const e of ev) if (e.event_name === 'player_death' && String(get(e, 'user_steamid')) === me) want.add(e.tick - 1);
+  const snap = new Map();
+  try {
+    let tr = dp.parseTicks(fp, ['X', 'Y', 'Z', 'health', 'team_num', 'active_weapon_name', 'inventory', 'balance', 'current_equip_value'], [...want]);
+    if (!Array.isArray(tr)) tr = Object.values(tr || {});
+    for (const r of tr) { if (!snap.has(r.tick)) snap.set(r.tick, []); snap.get(r.tick).push(r); }
+  } catch (err) { console.log('\n  (snapshots de economía/inventario no disponibles: ' + err.message + ')'); }
 
   for (const end of ends) {
     const ts = Math.max(-1, ...starts.filter(s => s < end.tick && s > prevEnd));
@@ -141,14 +186,14 @@ function parseOne(file) {
         if (vid === me) {
           iAlive = false;
           const [x, y] = toRadar(mapKey, num(get(e, 'user_X')), num(get(e, 'user_Y')));
-          out.deaths.push({ x, y, weapon: wname(e.weapon), round: roundNo, side });
+          out.deaths.push({ x, y, weapon: wname(e.weapon), round: roundNo, side, dist: evDist(e) });
         }
         if (aid === me && vid !== me && aTeam !== vTeam) {
           kills++; wUsed.push(wname(e.weapon)); firstKillTick ||= e.tick;
           out.weapons[wname(e.weapon)] = (out.weapons[wname(e.weapon)] || 0) + 1;
           const [x, y] = toRadar(mapKey, num(get(e, 'attacker_X')), num(get(e, 'attacker_Y')));
           const [vx, vy] = toRadar(mapKey, num(get(e, 'user_X')), num(get(e, 'user_Y')));
-          out.kills.push({ x, y, vx, vy, weapon: wname(e.weapon), hs: !!e.headshot, round: roundNo, side });
+          out.kills.push({ x, y, vx, vy, weapon: wname(e.weapon), hs: !!e.headshot, round: roundNo, side, dist: evDist(e) });
         }
         if (iAlive && aliveMine === 1 && aliveEnemy >= 1 && !clutchN) { clutchN = aliveEnemy; clutchTick = e.tick; }
       } else if (e.event_name === 'player_hurt') {
@@ -175,10 +220,51 @@ function parseOne(file) {
     // compañeros que murieron estando yo vivo (los únicos a los que podía hacer trade)
     const mateDeaths = dEv.filter(e => teamOf(get(e, 'user_team_num')) === myTeam && idOf(e, 'user') !== me && (!myDeath || e.tick < myDeath.tick)).length;
     const dur = +((end.tick - live) / TICKRATE).toFixed(1);
-    out.roundsDetail.push({ round: roundNo, side, won: winner ? winner === myTeam : null, kills: myKillEvs.length, died: !!myDeath,
-      deathT: myDeath ? +((myDeath.tick - live) / TICKRATE).toFixed(1) : null, dur, opening, traded, tradeKills, mateDeaths, utilDmg: Math.round(utilDmg), clutch: clutchN || 0 });
-    // Marca cada kill/muerte de esta ronda para el análisis por zonas
-    for (const d of out.deaths) if (d.round === roundNo) { d.opening = opening === 'death'; d.traded = traded; }
+    // ---- Análisis ampliado: KAST, asistencias, economía, errores de disciplina y benchmarks del lobby ----
+    const nd = e => ({ tick: e.tick, v: idOf(e, 'user'), a: idOf(e, 'attacker'), s: validId(idOf(e, 'assister')), vT: teamOf(get(e, 'user_team_num')), aT: teamOf(get(e, 'attacker_team_num')), hs: !!e.headshot, w: wname(e.weapon) });
+    const ndeaths = dEv.map(nd);
+    const nhurts = re.filter(e => e.event_name === 'player_hurt' && e.tick >= live).map(e => ({ a: idOf(e, 'attacker'), v: idOf(e, 'user'), aT: teamOf(get(e, 'attacker_team_num')), vT: teamOf(get(e, 'user_team_num')), dmg: Number(get(e, 'dmg_health') || 0) }));
+    const snapL = snap.get(live) || [];
+    let roster = snapL.filter(r => teamOf(r.team_num)).map(r => ({ id: String(r.steamid), team: teamOf(r.team_num) }));
+    if (roster.length < 10) { const seen = new Map(roster.map(p => [p.id, p])); for (const d of ndeaths) { if (d.vT && !seen.has(d.v)) seen.set(d.v, { id: d.v, team: d.vT }); if (d.aT && d.a && !seen.has(d.a)) seen.set(d.a, { id: d.a, team: d.aT }); } roster = [...seen.values()]; }
+    if (!roster.some(p => p.id === me)) roster.push({ id: me, team: myTeam });
+    const stats = analyzeRound({ deaths: ndeaths, hurts: nhurts, roster, live });
+    for (const p of roster) {
+      const st = stats.get(p.id);
+      if (p.id === me) addRound(meTotals, st);
+      else { const key = alias(p.id, p.team === myTeam ? 'T' : 'E'); if (!lobby.has(key)) lobby.set(key, { alias: key, mate: p.team === myTeam, totals: emptyTotals() }); addRound(lobby.get(key).totals, st); }
+    }
+    const my = stats.get(me);
+
+    // Economía: valor de equipo de todo mi equipo al acabar el tiempo de compra
+    const mineRow = snapL.find(r => String(r.steamid) === me), teamRows = snapL.filter(r => teamOf(r.team_num) === myTeam), eq = r => Number(r.current_equip_value) || 0;
+    let econ = null;
+    if (mineRow && teamRows.length) {
+      const avg = teamRows.reduce((t, r) => t + eq(r), 0) / teamRows.length, mates = teamRows.filter(r => String(r.steamid) !== me).map(eq);
+      econ = { type: classifyBuy(roundNo, avg), equip: eq(mineRow), teamAvg: Math.round(avg), mates, flag: coordinationFlag(eq(mineRow), mates) };
+    }
+
+    // Disciplina táctica (solo si muero en la ronda)
+    const err = { overpeek: false, unusedUtil: false, noFire: false };
+    let myW = 'other';
+    if (myDeath) {
+      const snapD = snap.get(myDeath.tick - 1) || [], meRow = snapD.find(r => String(r.steamid) === me), afterLive = (myDeath.tick - live) / TICKRATE;
+      myW = normWeapon(meRow && meRow.active_weapon_name);
+      const myPos = meRow ? { x: meRow.X, y: meRow.Y, z: meRow.Z } : { x: num(get(myDeath, 'user_X')), y: num(get(myDeath, 'user_Y')), z: num(get(myDeath, 'user_Z')) };
+      // Over-peek: baja y muerte en <= 3.5 s sin ningún compañero vivo a <= 650 u para hacer trade
+      if (snapD.length && myKillEvs.some(k => k.tick < myDeath.tick && myDeath.tick - k.tick <= OVERPEEK_TICKS))
+        err.overpeek = !snapD.some(r => String(r.steamid) !== me && teamOf(r.team_num) === myTeam && num(r.health) > 0 && dist3d({ x: r.X, y: r.Y, z: r.Z }, myPos) <= OVERPEEK_RADIUS);
+      // Morir con humo/flash en el inventario pasados 25 s de ronda
+      if (meRow && afterLive > UNUSED_UTIL_AFTER) err.unusedUtil = (meRow.inventory || []).some(n => /smoke|flash/i.test(n));
+      // Morir a tiros sin haber disparado en los 2 s previos
+      const aT = teamOf(get(myDeath, 'attacker_team_num'));
+      if (aT && aT !== myTeam && !isGrenadeOrKnife(myDeath.weapon) && afterLive >= 2)
+        err.noFire = !re.some(e => e.event_name === 'weapon_fire' && idOf(e, 'user') === me && e.tick > myDeath.tick - NOFIRE_WINDOW && e.tick <= myDeath.tick && !isGrenadeOrKnife(e.weapon));
+    }
+    out.roundsDetail.push({ round: roundNo, side, won: winner ? winner === myTeam : null, kills: myKillEvs.length, assists: my.a, died: !!myDeath, survived: !myDeath, kast: my.kast, dmg: Math.round(my.dmg),
+      deathT: myDeath ? +((myDeath.tick - live) / TICKRATE).toFixed(1) : null, dur, opening, traded, tradeKills, mateDeaths, utilDmg: Math.round(utilDmg), clutch: clutchN || 0, econ, err });
+    // Marca cada kill/muerte de esta ronda para el análisis por zonas, distancias y errores
+    for (const d of out.deaths) if (d.round === roundNo) { d.opening = opening === 'death'; d.traded = traded; d.myWeapon = myW; d.err = Object.entries(err).filter(([, v]) => v).map(([k]) => k); }
     const firstMyKill = out.kills.find(k => k.round === roundNo);
     for (const k of out.kills) if (k.round === roundNo) k.opening = opening === 'kill' && k === firstMyKill;
 
@@ -235,18 +321,22 @@ function parseOne(file) {
       const winStart = Math.max(ts, anchor - 6 * TICKRATE);
       const winEnd = Math.min(end.tick, (deaths.length ? deaths[deaths.length - 1].tick : anchor) + 3 * TICKRATE);
       let replay = null;
-      try { replay = buildReplay(fp, mapKey, winStart, winEnd, re); }
+      try { replay = buildReplay(fp, mapKey, winStart, winEnd, re, alias); }
       catch (err) { console.log(`\n  (replay ronda ${roundNo} no disponible: ${err.message})`); }
       for (const [type, detail] of found)
         out.highlights.push({ type, round: roundNo, side, detail, weapons: [...new Set(wUsed)], replay });
     }
   }
+  // Benchmarks del lobby: métricas agregadas de mis compañeros y rivales (anonimizados) en esta demo
+  const othersTotals = emptyTotals(); lobby.forEach(p => mergeTotals(othersTotals, p.totals));
+  const fmt = (t) => { const a = aggregate(t); return { totals: t, rounds: a.rounds, kd: r4(a.kd), adr: r4(a.adr), hs: r4(a.hs), kast: r4(a.kast), entry: r4(a.entry), trade: r4(a.trade), surv: r4(a.surv) }; };
+  out.lobbyBenchmarks = { me: fmt(meTotals), others: fmt(othersTotals), players: [...lobby.values()].sort((x, y) => (y.mate - x.mate) || x.alias.localeCompare(y.alias)).map(p => ({ alias: p.alias, mate: p.mate, ...fmt(p.totals) })) };
   return out;
 }
 
 // Caché por demo: solo se parsean las demos nuevas o modificadas (clave = nombre + tamaño + mtime + versión del parser + steamid).
-// Si cambias la lógica de este archivo, sube PARSER_VERSION para forzar el reparseo de todas.
-const PARSER_VERSION = 3;
+// La versión es el hash del código de análisis: si cambias parse-demos.mjs, lib/analysis.mjs o maps.mjs se reparsean todas las demos solas.
+const PARSER_VERSION = crypto.createHash('sha1').update(['parse-demos.mjs', 'lib/analysis.mjs', 'maps.mjs'].map(f => fs.readFileSync(f)).join('\n')).digest('hex').slice(0, 8);
 const DCACHE = 'data/demo-cache';
 fs.mkdirSync(DCACHE, { recursive: true });
 const keyOf = f => { const st = fs.statSync(path.join(DEMOS, f)); return `v${PARSER_VERSION}_${me}_${st.size}_${Math.round(st.mtimeMs)}_${f.replace(/[^\w.-]/g, '_')}.json`; };
@@ -265,5 +355,9 @@ for (const f of files) {
 for (const c of fs.readdirSync(DCACHE)) if (!keep.has(c)) fs.rmSync(path.join(DCACHE, c));
 demos.sort((x, y) => String(y.date).localeCompare(String(x.date)));
 fs.mkdirSync('data', { recursive: true });
-fs.writeFileSync(OUT, JSON.stringify({ generated: new Date().toISOString(), steamid: me, demos }));
+// Referencia agregada de todos los lobbies (suma de totales → métricas ponderadas por rondas)
+const poolOf = side => demos.reduce((t, d) => mergeTotals(t, (d.lobbyBenchmarks && d.lobbyBenchmarks[side].totals) || emptyTotals()), emptyTotals());
+const mkPool = side => { const t = poolOf(side), a = aggregate(t); return { totals: t, rounds: a.rounds, kd: r4(a.kd), adr: r4(a.adr), hs: r4(a.hs), kast: r4(a.kast), entry: r4(a.entry), trade: r4(a.trade), surv: r4(a.surv) }; };
+const lobbyBenchmarks = { demos: demos.length, rounds: poolOf('others').rounds / 9 | 0, me: mkPool('me'), others: mkPool('others') };
+fs.writeFileSync(OUT, JSON.stringify({ generated: new Date().toISOString(), steamid: me, lobbyBenchmarks, demos }));
 console.log(`\nGuardado ${OUT} (${demos.length}/${files.length} demos)`);

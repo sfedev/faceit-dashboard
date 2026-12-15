@@ -2,19 +2,14 @@
 // La página resultante pide la contraseña y se descifra en el navegador (WebCrypto): sin servidor y sin dependencias.
 // Uso:  PAGE_PASSWORD=...  node encrypt-page.mjs        (en local la lee de .env si no está en el entorno)
 import fs from 'fs';
-import crypto from 'crypto';
+import { ITERATIONS as IT, SALT, encrypt } from './lib/crypto.mjs';
 
-const IT = 600000;
-const SALT = crypto.createHash('sha256').update('faceit-dashboard-v1').digest().subarray(0, 16); // fija: permite "recordar" la clave entre builds
 const env = fs.existsSync('.env') ? (fs.readFileSync('.env', 'utf8').match(/^PAGE_PASSWORD=(.+)$/m) || [])[1] : '';
 const pw = (process.env.PAGE_PASSWORD || env || '').trim();
 if (pw.length < 8) { console.error('Falta PAGE_PASSWORD (mínimo 8 caracteres): en .env o como secreto del repositorio.'); process.exit(1); }
 
 const plain = fs.readFileSync('dashboard.html');
-const key = crypto.pbkdf2Sync(pw, SALT, IT, 32, 'sha256');
-const iv = crypto.randomBytes(12);
-const c = crypto.createCipheriv('aes-256-gcm', key, iv);
-const ct = Buffer.concat([c.update(plain), c.final(), c.getAuthTag()]);   // WebCrypto espera ciphertext||tag
+const { iv, ct } = encrypt(plain, pw);   // ciphertext||tag: el formato que espera WebCrypto
 
 const page = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>Acceso privado</title>

@@ -13,7 +13,9 @@
     "all": "node fetch.mjs && node parse-demos.mjs && node build.mjs",
     "radars": "node extract-radars.mjs",
     "manage": "node manage.mjs",
-    "serve": "node serve.mjs"
+    "serve": "node serve.mjs",
+    "test": "node --test",
+    "watch": "node watch-demos.mjs"
   },
   "dependencies": {
     "@laihoe/demoparser2": "^0.42.3"

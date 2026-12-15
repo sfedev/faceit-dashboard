@@ -13,3 +13,4 @@ demos/.cache/
 demos/*.part
 .claude/
 _site/
+assets/radar/

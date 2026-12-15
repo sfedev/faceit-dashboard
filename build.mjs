@@ -2,7 +2,7 @@
 //   data/raw.json            (FACEIT API v4)           -> obligatorio
 //   data/demos-parsed.json   (salida de parse-demos)   -> opcional
 //   maps.mjs                 (calibración de radares y colores)
-//   template.html            (diseño CS2: HTML+CSS+JS inline)
+//   src/                     (template.html + styles.css + módulos JS; se inyectan inline)
 import fs from 'fs';
 import path from 'path';
 import { MAPS } from './maps.mjs';
@@ -51,7 +51,16 @@ console.log('Radares oficiales incrustados: ' + (Object.keys(data.radars).join('
 
 // '<' escapado para que un valor del JSON nunca pueda cerrar el <script>
 const json = JSON.stringify(data).replace(/</g, '\\u003c');
-const tpl = fs.readFileSync('template.html', 'utf8');
-if (!tpl.includes('/*__DATA__*/null')) throw new Error('template.html no contiene el marcador /*__DATA__*/null');
-fs.writeFileSync('dashboard.html', tpl.replace('/*__DATA__*/null', () => json));
+// Ensamblado: src/template.html + src/styles.css + módulos JS (en este orden) → un único dashboard.html autocontenido
+const JS_ORDER = ['core', 'data', 'ui', 'charts', 'demos', 'replay2d', 'simulator', 'app'];
+const read = f => fs.readFileSync(path.join('src', f), 'utf8');
+export function assemble(tpl, css, jsParts, json) {
+  for (const m of ['/*__CSS__*/', '/*__JS__*/']) if (!tpl.includes(m)) throw new Error('src/template.html no contiene el marcador ' + m);
+  const js = jsParts.join('\n');
+  if (!js.includes('/*__DATA__*/null')) throw new Error('src/data.js no contiene el marcador /*__DATA__*/null');
+  // Se usan funciones de reemplazo para que un "$&" en los datos o el código no se interprete como patrón
+  return tpl.replace('/*__CSS__*/', () => css).replace('/*__JS__*/', () => js.replace('/*__DATA__*/null', () => json));
+}
+const html = assemble(read('template.html'), read('styles.css'), JS_ORDER.map(n => read(n + '.js')), json);
+fs.writeFileSync('dashboard.html', html);
 console.log(`dashboard.html generado (${(fs.statSync('dashboard.html').size / 1024).toFixed(0)} KB, ${data.matches.length} partidas)`);
