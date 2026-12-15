@@ -1,0 +1,21 @@
+{
+  "name": "faceit-dashboard",
+  "version": "2.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Dashboard personal de estadisticas CS2 de FACEIT con analisis de demos",
+  "scripts": {
+    "fetch": "node fetch.mjs",
+    "demos": "node parse-demos.mjs",
+    "build": "node build.mjs",
+    "analyze": "node an.mjs",
+    "update": "node fetch.mjs && node build.mjs",
+    "all": "node fetch.mjs && node parse-demos.mjs && node build.mjs",
+    "radars": "node extract-radars.mjs",
+    "manage": "node manage.mjs",
+    "serve": "node serve.mjs"
+  },
+  "dependencies": {
+    "@laihoe/demoparser2": "^0.42.3"
+  }
+}

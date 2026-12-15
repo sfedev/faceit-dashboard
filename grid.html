@@ -1,0 +1,13 @@
+<!DOCTYPE html><meta charset="utf-8"><body style="margin:0;background:#111">
+<svg id="s" viewBox="0 0 1024 1024" style="height:100vh;width:auto;display:block;margin:auto"></svg>
+<script type="module">
+import { ZONES } from './zones.mjs';
+const q=new URLSearchParams(location.search), m=q.get('map')||'inferno', zonesOn=q.get('zones')!=='0';
+let h='<rect width="1024" height="1024" fill="#1b1f27"/><image href="assets/radar/de_'+m+'.png" width="1024" height="1024" style="filter:brightness(1.5)"/>';
+for(let i=0;i<=1024;i+=128){h+='<line x1="'+i+'" y1="0" x2="'+i+'" y2="1024" stroke="#ff0" stroke-opacity=".3"/><line y1="'+i+'" x1="0" y2="'+i+'" x2="1024" stroke="#ff0" stroke-opacity=".3"/><text x="'+(i+3)+'" y="14" fill="#ff0" font-size="15">'+i+'</text><text x="3" y="'+(i-3)+'" fill="#ff0" font-size="15">'+i+'</text>'}
+const cols=['#ff5500','#00e5ff','#eab308','#4ade80','#c084fc','#f472b6','#60a5fa','#fb923c'];
+if(zonesOn)(ZONES[m]||[]).forEach((z,i)=>{const c=cols[i%cols.length];z.polys.forEach(p=>{h+='<polygon points="'+p.join(' ')+'" fill="'+c+'" fill-opacity=".18" stroke="'+c+'" stroke-width="3"/>'});
+ const p=z.polys[0],cx=p.reduce((s,a)=>s+a[0],0)/p.length,cy=p.reduce((s,a)=>s+a[1],0)/p.length;
+ h+='<text x="'+cx+'" y="'+cy+'" text-anchor="middle" fill="#fff" font-size="22" font-weight="800" stroke="#000" stroke-width="4" paint-order="stroke">'+z.name+'</text>'});
+document.getElementById('s').innerHTML=h;
+</script>

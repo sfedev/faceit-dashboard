@@ -1,0 +1,57 @@
+// Genera dashboard.html (autocontenido, sin dependencias) a partir de:
+//   data/raw.json            (FACEIT API v4)           -> obligatorio
+//   data/demos-parsed.json   (salida de parse-demos)   -> opcional
+//   maps.mjs                 (calibración de radares y colores)
+//   template.html            (diseño CS2: HTML+CSS+JS inline)
+import fs from 'fs';
+import path from 'path';
+import { MAPS } from './maps.mjs';
+import { ZONES } from './zones.mjs';
+
+const d = JSON.parse(fs.readFileSync('data/raw.json', 'utf8'));
+const num = v => +v;
+
+const data = {
+  nick: d.player.nickname,
+  elo: d.player.games.cs2.faceit_elo,
+  level: d.player.games.cs2.skill_level,
+  life: d.stats.lifetime,
+  matches: d.matches.map(x => ({
+    map: x.Map.replace('de_', ''), win: num(x.Result), k: num(x.Kills), d: num(x.Deaths), a: num(x.Assists),
+    adr: num(x.ADR), hs: num(x['Headshots %']), kd: num(x['K/D Ratio']), t: x['Match Finished At'],
+    mk: num(x['Triple Kills']) + 2 * num(x['Quadro Kills']) + 3 * num(x['Penta Kills']),
+    score: x.Score, rounds: num(x.Rounds)
+  })).sort((a, b) => a.t - b.t),
+  demos: null,
+  maps: MAPS,
+  zones: ZONES,
+  radars: {},
+  radarMeta: null,
+  generated: new Date().toISOString()
+};
+
+if (fs.existsSync('data/demos-parsed.json')) {
+  data.demos = JSON.parse(fs.readFileSync('data/demos-parsed.json', 'utf8'));
+  console.log(`Demos: ${data.demos.demos.length} incluidas`);
+} else console.log('Demos: sin data/demos-parsed.json (se mostrará el estado vacío)');
+
+// Radares oficiales (extract-radars.mjs): se incrustan en base64; si falta alguno, el dashboard usa el esquema vectorial
+const radarDir = 'assets/radar';
+if (fs.existsSync(radarDir)) {
+  for (const f of fs.readdirSync(radarDir)) {
+    const m = f.match(/^(?:de_)?(\w+)\.png$/i);
+    if (!m) continue;
+    const buf = fs.readFileSync(path.join(radarDir, f));
+    if (buf.readUInt32BE(0) !== 0x89504e47) { console.warn('  ! ' + f + ' no es un PNG válido, se ignora'); continue; }
+    data.radars[m[1].toLowerCase()] = 'data:image/png;base64,' + buf.toString('base64');
+  }
+}
+if (fs.existsSync('data/maps-official.json')) { const g = JSON.parse(fs.readFileSync('data/maps-official.json', 'utf8'))._game || {}; data.radarMeta = { patch: g.patchVersion, build: g.clientVersion, date: g.versionDate }; }
+console.log('Radares oficiales incrustados: ' + (Object.keys(data.radars).join(', ') || 'ninguno (se usa el esquema vectorial)'));
+
+// '<' escapado para que un valor del JSON nunca pueda cerrar el <script>
+const json = JSON.stringify(data).replace(/</g, '\\u003c');
+const tpl = fs.readFileSync('template.html', 'utf8');
+if (!tpl.includes('/*__DATA__*/null')) throw new Error('template.html no contiene el marcador /*__DATA__*/null');
+fs.writeFileSync('dashboard.html', tpl.replace('/*__DATA__*/null', () => json));
+console.log(`dashboard.html generado (${(fs.statSync('dashboard.html').size / 1024).toFixed(0)} KB, ${data.matches.length} partidas)`);

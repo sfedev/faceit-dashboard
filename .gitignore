@@ -1,0 +1,15 @@
+.env
+node_modules/
+demos/*.dem
+demos/*.dem.zst
+demos/*.dem.gz
+demos/.cache/
+assets/radar/
+# Material de Valve y datos locales (no se suben)
+data/overviews/
+data/demo-cache/
+data/raw.json
+dashboard.html
+demos/.cache/
+demos/*.part
+.claude/

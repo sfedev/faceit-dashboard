@@ -1,0 +1,11 @@
+import fs from 'fs';
+const d=JSON.parse(fs.readFileSync('data/raw.json'));
+const m=d.matches.map(x=>({map:x.Map,win:+x.Result,k:+x.Kills,d:+x.Deaths,adr:+x.ADR,hs:+x['Headshots %'],kd:+x['K/D Ratio'],t:x['Match Finished At'],r:+x.Rounds})).sort((a,b)=>b.t-a.t);
+const avg=a=>a.reduce((s,x)=>s+x,0)/a.length;
+const by={};m.forEach(x=>(by[x.map]??=[]).push(x));
+console.log('total',m.length,'WR',avg(m.map(x=>x.win)).toFixed(2),'KD',avg(m.map(x=>x.kd)).toFixed(2),'ADR',avg(m.map(x=>x.adr)).toFixed(1),'HS',avg(m.map(x=>x.hs)).toFixed(1));
+for(const [k,v] of Object.entries(by)) console.log(k,v.length,'WR',(avg(v.map(x=>x.win))*100).toFixed(0),'KD',avg(v.map(x=>x.kd)).toFixed(2),'ADR',avg(v.map(x=>x.adr)).toFixed(0));
+console.log('last20 WR',avg(m.slice(0,20).map(x=>x.win)).toFixed(2),'KD',avg(m.slice(0,20).map(x=>x.kd)).toFixed(2));
+console.log('older WR',avg(m.slice(20).map(x=>x.win)).toFixed(2),'KD',avg(m.slice(20).map(x=>x.kd)).toFixed(2));
+console.log(d.history[0]&&Object.keys(d.history[0]));
+console.log(JSON.stringify(d.stats.lifetime));
