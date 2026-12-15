@@ -261,9 +261,9 @@ function economyHtml(demos){
   const list=bad.length?bad.map(r=>'<div class="r"><b>'+r.rid+'</b> · '+r.side+' · '+(r.econ.flag==='force-solo'?'Compras $'+r.econ.equip+' de equipo con <b>'+r.econ.mates.filter(v=>v<1000).length+' compañeros en eco</b> (&lt;$1000).':'Haces eco ($'+r.econ.equip+') con <b>'+r.econ.mates.filter(v=>v>=EQUIP_FULL).length+' compañeros en full buy</b>.')+'</div>').join(''):'<div class="g">Sin compras descoordinadas detectadas en estas demos.</div>';
   return '<div class="tac-h"><span class="eyebrow">análisis · <b>economía</b></span><h3>Economía y disciplina táctica</h3><span class="mu mono" style="font-size:12px">valor de equipo al acabar el tiempo de compra</span></div>'+
    '<div class="tgrid eq"><div class="glass rv"><div class="card-h"><h2>Rendimiento por estado económico</h2><span class="tag"><b>'+R.length+'</b> rondas</span></div><div class="ztb"><table><tr><th>Ronda</th><th>N</th><th>Win rate</th><th>K–D</th><th>ADR</th></tr>'+rows+'</table></div>'+
-   '<div class="legend" style="margin-bottom:0">Pistol = rondas 1 y 13. Según el equipamiento medio del equipo: eco &lt; $'+EQUIP_ECO+', force $'+EQUIP_ECO+'–$'+EQUIP_FULL+', full buy ≥ $'+EQUIP_FULL+'. ADR con tope de 100 por víctima y ronda.</div></div>'+
-   '<div class="glass rv"><div class="card-h"><h2>Compras descoordinadas</h2><span class="tag"><b>'+bad.length+'</b> detectadas</span></div><div class="tins" style="margin-top:0">'+list+'</div>'+
-   '<div class="legend" style="margin-bottom:0">Regla: tú con ≥ $1500 de equipo y ≥ 3 compañeros por debajo de $1000 (force en solitario), o tú &lt; $1000 con ≥ 3 compañeros en full buy.</div></div></div>';
+   '<div class="eco-bad"><div class="eb-h"><b>Compras descoordinadas</b><span class="tag"><b>'+bad.length+'</b> detectadas</span></div><div class="tins" style="margin-top:8px">'+list+'</div></div>'+
+   '<div class="legend">Pistol = rondas 1 y 13. Eco &lt; $'+EQUIP_ECO+', force $'+EQUIP_ECO+'–$'+EQUIP_FULL+', full buy ≥ $'+EQUIP_FULL+' (equipo medio). Descoordinada: tú ≥ $1500 con ≥ 3 compañeros &lt; $1000, o tú &lt; $1000 con ≥ 3 en full buy.</div></div>'+
+   duelsCard(demos)+'</div>';
 }
 const EQUIP_ECO=1500, EQUIP_FULL=3400;
 function disciplineHtml(demos){
@@ -276,17 +276,20 @@ function disciplineHtml(demos){
     card('unusedUtil','Muerte con utilidad sin usar','am','Mueres pasados 25 s de ronda con humo o flash todavía en el inventario.')+
     card('noFire','Muerte sin disparar','or','Mueres a tiros sin haber disparado en los 2 s previos (crosshair placement / peek predecible).')+'</div>';
 }
-function duelsHtml(demos){
+/** Una sola caja: arma × distancia con la fila "Todas las armas" y el K/D por distancia (sustituye a la tabla de distancias aparte) */
+function duelsCard(demos){
   const K=demos.flatMap(d=>d.kills||[]).filter(k=>k.dist!=null), De=demos.flatMap(d=>d.deaths||[]).filter(e=>e.dist!=null); if(!K.length&&!De.length) return '';
-  const bk=m=>m<12?'short':m<=25?'mid':'long', BN={short:'Corto &lt; 12 m',mid:'Medio 12–25 m',long:'Largo &gt; 25 m'};
+  const bk=m=>m<12?'short':m<=25?'mid':'long';
   const WK=['ak47','m4a1_silencer','m4a1','awp','deagle'], wk=w=>WK.includes(w)?w:'other', WN2={ak47:'AK-47',m4a1_silencer:'M4A1-S',m4a1:'M4A4',awp:'AWP',deagle:'Desert Eagle',other:'Otras'};
   const cnt=(b,w)=>({k:K.filter(k=>(!b||bk(k.dist)===b)&&(!w||wk(k.weapon)===w)).length,d:De.filter(e=>(!b||bk(e.dist)===b)&&(!w||wk(e.myWeapon)===w)).length});
   const cell=c=>c.k+c.d?'<span class="'+(c.k>=c.d?'gn':'rd')+'">'+c.k+'–'+c.d+'</span>':'<span class="mu2">·</span>';
-  const t1=['short','mid','long'].map(b=>{const c=cnt(b);return '<tr><td>'+BN[b]+'</td><td class="cy">'+c.k+'</td><td class="rd">'+c.d+'</td><td class="'+(c.k>=c.d?'gn':'rd')+'">'+(c.d?f(c.k/c.d,2):(c.k?'∞':'—'))+'</td><td>'+pc0(c.k+c.d?c.k/(c.k+c.d):null)+'</td></tr>'}).join('');
-  const t2=[...WK,'other'].map(w=>{const tot=cnt(null,w); if(!tot.k&&!tot.d) return ''; return '<tr><td>'+WN2[w]+'</td>'+['short','mid','long'].map(b=>'<td>'+cell(cnt(b,w))+'</td>').join('')+'<td>'+cell(tot)+'</td></tr>'}).join('');
-  return '<div class="tgrid eq" style="margin-top:16px"><div class="glass rv"><div class="card-h"><h2>Duelos por distancia</h2><span class="tag"><b>'+(K.length+De.length)+'</b> duelos</span></div><div class="ztb"><table><tr><th>Distancia</th><th>Kills</th><th>Muertes</th><th>K/D</th><th>% ganados</th></tr>'+t1+'</table></div></div>'+
-   '<div class="glass rv"><div class="card-h"><h2>Arma × distancia</h2><span class="tag">kills–muertes</span></div><div class="ztb"><table><tr><th>Arma</th><th>Corto</th><th>Medio</th><th>Largo</th><th>Total</th></tr>'+t2+'</table></div>'+
-   '<div class="legend" style="margin-bottom:0">Distancia 3D atacante→víctima (1 u = 0,01905 m). En las muertes, el arma es la que llevabas equipada al morir.</div></div></div>';
+  const row=(name,w,cls)=>{const tot=cnt(null,w); if(!tot.k&&!tot.d) return ''; return '<tr class="'+(cls||'')+'"><td>'+name+'</td>'+['short','mid','long'].map(b=>'<td>'+cell(cnt(b,w))+'</td>').join('')+'<td>'+cell(tot)+'</td></tr>'};
+  const body=[...WK,'other'].map(w=>row(WN2[w],w)).join('')+row('Todas las armas',null,'tot');
+  const kd=['short','mid','long'].map(b=>{const c=cnt(b);return '<div><span>'+({short:'Corto',mid:'Medio',long:'Largo'}[b])+'</span><b class="'+(c.k>=c.d?'gn':'rd')+'">'+(c.d?f(c.k/c.d,2):(c.k?'∞':'—'))+'</b></div>'}).join('');
+  return '<div class="glass rv"><div class="card-h"><h2>Duelos por arma y distancia</h2><span class="tag"><b>'+(K.length+De.length)+'</b> duelos</span></div>'+
+   '<div class="kdbar"><span class="eyebrow">K/D según distancia</span>'+kd+'</div>'+
+   '<div class="ztb"><table><tr><th>Arma</th><th>Corto &lt;12 m</th><th>Medio 12–25</th><th>Largo &gt;25</th><th>Total</th></tr>'+body+'</table></div>'+
+   '<div class="legend">Kills–muertes. Distancia 3D atacante→víctima (1 u = 0,01905 m); en las muertes, el arma que llevabas equipada.</div></div>';
 }
 function tactic(demos,ds,map){
   const K=tacKpis(demos), stats=zoneStats(ds,map), sel=DEMO_STATE.zone;
@@ -323,7 +326,7 @@ function tactic(demos,ds,map){
     '<div class="mu mono" style="font-size:11px;margin-top:8px">'+(SAMPLE?'<span class="am">Datos de ejemplo:</span> el esquema no es el radar oficial y las zonas no se alinean con él; usa tus demos reales.':'Zonas dibujadas a mano sobre el radar oficial: son aproximadas (editables en <span class="mono">zones.mjs</span>).')+'</div></div>'+
     '<div class="glass rv"><div class="card-h"><h2>Desglose por zona</h2><span class="tag"><b>'+ds.length+'</b> demo'+(ds.length===1?'':'s')+' · '+map+'</span></div>'+
     '<div class="ztb"><table>'+th+rows+'</table></div><div class="tins">'+ins.join('')+'</div></div></div>';
-  return head+kpis+zone+economyHtml(demos)+disciplineHtml(demos)+duelsHtml(demos);
+  return head+kpis+zone+economyHtml(demos)+disciplineHtml(demos);
 }
 
 /* ================= Sección de demos ================= */

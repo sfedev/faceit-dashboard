@@ -384,3 +384,14 @@ body.ig-on .wrap>*:not(#hero):not(#ingame){display:none!important}
 .tabs button:hover{color:#fff}.tabs button[aria-pressed=true]{color:#fff;background:linear-gradient(180deg,#ff6a1f,#ff5500);box-shadow:0 4px 14px -4px rgba(255,85,0,.6)}
 .tabp:not(.on){position:absolute;left:0;right:0;top:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none}
 .tabp .sec-title:first-child{margin-top:22px}
+
+/* Economía / disciplina / duelos: cajas de igual altura, sin huecos a la derecha */
+.tgrid.eq,.tkpi{align-items:stretch}
+.tgrid.eq>.glass,.tkpi>.glass{display:flex;flex-direction:column}
+.tgrid.eq>.glass .legend{margin:auto 0 0;padding-top:12px}
+.tgrid.eq>.glass:only-child{grid-column:1/-1}
+.eco-bad{margin-top:14px;padding-top:12px;border-top:1px solid var(--bd)}.eco-bad .eb-h{display:flex;justify-content:space-between;align-items:center;font-size:13px}
+.kdbar{display:flex;gap:22px;align-items:center;flex-wrap:wrap;margin:6px 0 4px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,.04)}
+.kdbar div{display:flex;flex-direction:column;gap:3px}.kdbar span:not(.eyebrow){font:600 10px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--mu)}.kdbar b{font:800 20px var(--mono)}
+.ztb tr.tot td{border-top:1px solid var(--bd);font-weight:800}
+.tkpi>.glass .tk-sub:last-child{margin-top:auto!important;padding-top:10px}
