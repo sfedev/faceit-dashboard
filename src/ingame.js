@@ -163,7 +163,7 @@ function renderIG(){
     return '<div class="glass"><div class="card-h"><h2 class="'+cls+'">'+title+'</h2></div><div class="ztb"><table><tr><th>Jugador</th><th>Nv</th><th>K/D</th><th>WR '+esc(v.map)+'</th></tr>'+rows+'</table></div></div>'; };
   const lob=(L&&L.live)?'<div class="ig-lobby">'+col2(L.mates,'Tu equipo','cy','mate')+col2(L.rivals,'Equipo rival','or','rival')+'</div>':'';
   const tips=rem.length?'<div class="glass ig-rem"><div class="eyebrow">recuerda en '+esc(v.map)+'</div>'+rem.map(r=>'<div>• '+esc(r)+'</div>').join('')+'</div>':'';
-  el.innerHTML=head+'<div class="ig-main">'+buy+'<div class="ig-side">'+bomb+rivalBox+'</div></div>'+lob+tips;
+  el.innerHTML=head+'<div class="ig-main'+(planted?' bombon':'')+'">'+buy+'<div class="ig-side">'+bomb+rivalBox+'</div></div>'+lob+tips;
   // Fin de la bomba = cuenta atrás del propio juego (re-sincronizada en cada pulso) menos un margen de seguridad por el retraso GSI (~0,3 s)
   IG.t0=planted?performance.now()+((v.bombRemaining!=null?v.bombRemaining:40-(v.bombElapsed||0))-0.3)*1000:0;
   clearInterval(IG.tick); if(planted){ IG.tick=setInterval(bombTick,100); bombTick(); }

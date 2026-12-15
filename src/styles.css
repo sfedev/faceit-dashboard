@@ -395,3 +395,52 @@ body.ig-on .wrap>*:not(#hero):not(#ingame){display:none!important}
 .kdbar div{display:flex;flex-direction:column;gap:3px}.kdbar span:not(.eyebrow){font:600 10px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--mu)}.kdbar b{font:800 20px var(--mono)}
 .ztb tr.tot td{border-top:1px solid var(--bd);font-weight:800}
 .tkpi>.glass .tk-sub:last-child{margin-top:auto!important;padding-top:10px}
+
+/* ================= Móvil y tablet ================= */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.hero>*{min-width:0}.pills{flex-wrap:wrap}
+.tabs{scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
+img,svg,canvas{max-width:100%}
+@media(max-width:1000px){.hero-r{gap:12px 18px}.igwrap{order:3}}
+@media(max-width:700px){
+  .wrap{padding:14px 12px 56px}
+  .hero{padding:16px;gap:14px 16px;grid-template-columns:auto 1fr}
+  .lvl{width:64px;height:64px}.lvl .n{font-size:26px}
+  .hero h1{font-size:28px}.hero .meta{margin-top:8px;gap:6px}.tag{padding:3px 7px;font-size:10px}
+  .streak{margin-top:10px;gap:8px}.pill{width:22px;height:22px;font-size:10px}
+  .hero-r{flex-direction:column;align-items:stretch;gap:12px}
+  .elo{text-align:left;display:flex;align-items:baseline;gap:10px}.elo b{font-size:32px}
+  .seg-ctl{display:flex;width:100%}.seg-ctl button{flex:1;text-align:center;padding:9px 4px;font-size:10.5px}
+  .igwrap{width:100%;order:0}.igtab{flex:1;justify-content:space-between}
+  .tabs{width:100%;top:6px;gap:2px}.tabs button{flex:1;text-align:center;padding:10px 4px;font-size:10px;letter-spacing:.03em}
+  .g4{grid-template-columns:repeat(2,1fr);gap:10px}.kpi{padding:14px}.kpi .val{font-size:28px}
+  .sec-title{margin:24px 0 12px}.sec-title h2{font-size:17px}
+  .glass{border-radius:14px}
+}
+@media(max-width:340px){.g4{grid-template-columns:1fr}}
+@media(max-width:700px){
+  .tk-r{grid-template-columns:72px 1fr auto}.tk-r .s{letter-spacing:.02em;font-size:10px}
+  .axis{grid-template-columns:96px 1fr 36px;gap:8px}.axis .n{font-size:10.5px;letter-spacing:.02em}
+  .modal{padding:6px}.mbody{padding:10px}
+  .ztb{margin-right:-4px}.ztb th,.ztb td{padding-left:8px;padding-right:8px}
+}
+/* Táctil: objetivos de toque de 44 px, deslizador cómodo y sin pistas de teclado */
+@media(pointer:coarse){
+  .seg-ctl button,.tabs button,.igtab,.igback,.ig-sim button,.mclose,.btn{min-height:44px}
+  .scrub{height:44px}.scrub input{height:8px}
+  .scrub input::-webkit-slider-thumb{width:28px;height:28px}.scrub input::-moz-range-thumb{width:26px;height:26px}
+  .ctl .btn{width:48px;height:48px}
+  .kbd-hint{display:none}
+}
+@media(max-width:700px){
+  body.ig-on .hero{display:none}body.ig-on #ingame{margin-top:0}
+  .ig-head{padding:12px 14px;gap:10px 18px}.ig-map{font-size:22px}.ig-score b{font-size:24px}.ig-kv b{font-size:16px}
+  .ig-buy{padding:16px}.ig-state{font-size:32px}.ig-money b{font-size:26px}
+  .ig-items li{padding:9px 12px}.ig-items li b,.ig-items li span{font-size:16px}
+  .ig-btime{font-size:64px}.ig-wait{font-size:44px}.ig-rv b{font-size:30px}
+}
+@media(max-width:900px){.ig-main.bombon .ig-side{order:-1}.ig-main{display:flex;flex-direction:column}}
+/* Tablas anchas: desplazamiento horizontal dentro de su caja en pantallas pequeñas (sin recortar) */
+#last .glass{overflow-x:auto;-webkit-overflow-scrolling:touch}
+#last table{min-width:380px}
+.ztb{overflow-x:auto;-webkit-overflow-scrolling:touch}

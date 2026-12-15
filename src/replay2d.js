@@ -26,7 +26,7 @@ function openPlayer(h,mapName,opener){
     '<div class="mbody"><div class="mmap"><svg id="pls" viewBox="0 0 1024 1024">'+SVG_DEFS+radarInner(map)+uts+'<polyline id="trail" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="2.5" stroke-dasharray="2 5" stroke-linecap="round"/><g id="fx"></g>'+pls+'</svg><div class="feed" id="feed"></div></div>'+
     '<div class="ctl"><button class="btn pri" id="pp" aria-label="Play/Pause">❚❚</button><div class="scrub"><input type="range" id="sc" min="0" max="1000" value="0" aria-label="Progreso de la ronda"><div class="ticks">'+ticks+'</div></div>'+
     '<span class="mono mu" id="tm">00:00 / '+fmtT(dur)+'</span><div class="seg-ctl sp" id="spd"><button data-s="1" aria-pressed="true">1x</button><button data-s="2" aria-pressed="false">2x</button><span class="thumb"></span></div></div>'+
-    '<div class="legend"><span class="cy">● CT</span> &nbsp;<span class="or">● T</span> &nbsp;<span style="color:#fff">◯ '+rp.players[0].name+'</span> &nbsp; <span class="mu">◌ humo · ◍ molotov · ▣ C4</span> &nbsp;· Espacio = play/pausa · ←/→ = ±2 s · Esc = cerrar</div></div></div>';
+    '<div class="legend"><span class="cy">● CT</span> &nbsp;<span class="or">● T</span> &nbsp;<span style="color:#fff">◯ '+rp.players[0].name+'</span> &nbsp; <span class="mu">◌ humo · ◍ molotov · ▣ C4</span> <span class="kbd-hint">&nbsp;· Espacio = play/pausa · ←/→ = ±2 s · Esc = cerrar</span></div></div></div>';
   m.classList.add('open'); m.setAttribute('aria-hidden','false'); document.body.style.overflow='hidden';
   PL={rp,dur,t:0,playing:true,speed:1,last:performance.now(),raf:0,lastT:0,feedKey:'',pl:rp.players.map((_,i)=>$('#pl'+i)),meIdx:0,xy:[]};
   const sc=$('#sc'),pp=$('#pp'),tm=$('#tm'),fx=$('#fx'),trail=$('#trail'),feed=$('#feed');
