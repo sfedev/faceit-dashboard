@@ -11,7 +11,9 @@ data/raw.json
 dashboard.html
 demos/.cache/
 demos/*.part
-.claude/
+.claude/*
+!.claude/agents/
+!.claude/commands/
 _site/
 assets/radar/
 data/demos-parsed.json
