@@ -615,9 +615,20 @@ const SVG_DEFS='<defs><filter id="bl" x="-30%" y="-30%" width="160%" height="160
   '<filter id="glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>'+
   '<radialGradient id="vg" cx="50%" cy="50%" r="70%"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient></defs>';
 function realRadar(map){ return !SAMPLE&&D.radars&&D.radars[map]; }
+/* Sin radar oficial (web pública): cuadrícula neutra + contorno de las zonas, alineado con las coordenadas reales */
+function noRadar(map){
+  let s='<rect width="1024" height="1024" fill="#0a0c10"/><rect width="1024" height="1024" fill="url(#gp)"/><g stroke="rgba(255,255,255,.06)" stroke-width="1">';
+  for(let i=128;i<1024;i+=128) s+='<line x1="'+i+'" y1="0" x2="'+i+'" y2="1024"/><line x1="0" y1="'+i+'" x2="1024" y2="'+i+'"/>';
+  s+='</g>';
+  (zonesOf(map)||[]).forEach(z=>{ z.polys.forEach(p=>{ s+='<polygon points="'+polyPts(p)+'" fill="rgba(255,255,255,.025)" stroke="rgba(255,255,255,.16)" stroke-width="2" stroke-dasharray="8 7" stroke-linejoin="round"/>'; });
+    const p=z.polys[0], cx=p.reduce((a,q)=>a+q[0],0)/p.length, cy=p.reduce((a,q)=>a+q[1],0)/p.length;
+    s+='<text x="'+cx.toFixed(0)+'" y="'+cy.toFixed(0)+'" text-anchor="middle" fill="#8a93a3" fill-opacity=".55" font-size="19" font-weight="700" font-family="Segoe UI,system-ui,sans-serif">'+z.name+'</text>'; });
+  return s+'<text x="512" y="1008" text-anchor="middle" fill="#5d6574" font-size="15" font-family="Consolas,monospace">radar oficial no incluido en esta versión · coordenadas reales</text><rect width="1024" height="1024" fill="url(#vg)"/>';
+}
 function radarInner(map){
   const img=realRadar(map);
   if(img) return '<rect width="1024" height="1024" fill="#0a0c10"/><rect width="1024" height="1024" fill="url(#gp)"/><image href="'+img+'" width="1024" height="1024" style="filter:brightness(1.35) contrast(1.05)"/><rect width="1024" height="1024" fill="url(#vg)"/>';
+  if(!SAMPLE) return noRadar(map);   // datos reales sin radar oficial: el esquema vectorial no coincide con sus coordenadas
   const Lo=LAYOUT[map], mc=(MAPS[map]||{}).c||'#8a93a3';
   let s='<rect width="1024" height="1024" fill="#0a0c10"/><rect width="1024" height="1024" fill="url(#gp)"/>';
   if(!Lo) return s+'<text x="512" y="512" text-anchor="middle" fill="'+mc+'" fill-opacity=".2" font-size="110" font-weight="800">'+map.toUpperCase()+'</text>';
@@ -954,7 +965,7 @@ function renderDemos(){
    (DEMO_STATE.layer==='util'
      ? '<div class="hm-ctl">'+ctl([['all','Todas'],['smoke','Smokes'],['flash','Flashes'],['molo','Molos'],['he','HE']],'ugr')+'<span style="flex:1"></span>'+ctl([['all','T+CT'],['T','T'],['CT','CT']],'side')+'</div>'
      : '<div class="hm-ctl">'+ctl([['both','Kills + Muertes'],['kills','Kills'],['deaths','Muertes']],'mode')+'<span style="flex:1"></span>'+ctl([['points','● Puntos'],['density','▦ Densidad']],'view')+ctl([['all','T+CT'],['T','T'],['CT','CT']],'side')+'</div>')+
-   '<div class="hm">'+heatmap(ds,map)+'</div><div class="legend">'+(DEMO_STATE.layer==='util'?'<span style="color:#9fb4c2">● humo</span> &nbsp; <span style="color:#ff6a1f">● molotov</span> &nbsp; <span class="am">● flash (n.º = enemigos cegados &gt;1.5 s)</span> &nbsp; <span class="rd">◎ HE (daño)</span>':'<span class="cy">● kills</span> &nbsp; <span class="rd">● muertes</span>')+' &nbsp;·'+(realRadar(map)?' radar oficial de CS2'+(D.radarMeta&&D.radarMeta.patch?' (parche '+D.radarMeta.patch+')':''):' esquema táctico orientativo (no es el radar oficial)')+(DEMO_STATE.view==='points'||DEMO_STATE.layer==='util'?' · pasa el ratón por un punto':'')+'</div></div>'+
+   '<div class="hm">'+heatmap(ds,map)+'</div><div class="legend">'+(DEMO_STATE.layer==='util'?'<span style="color:#9fb4c2">● humo</span> &nbsp; <span style="color:#ff6a1f">● molotov</span> &nbsp; <span class="am">● flash (n.º = enemigos cegados &gt;1.5 s)</span> &nbsp; <span class="rd">◎ HE (daño)</span>':'<span class="cy">● kills</span> &nbsp; <span class="rd">● muertes</span>')+' &nbsp;·'+(realRadar(map)?' radar oficial de CS2'+(D.radarMeta&&D.radarMeta.patch?' (parche '+D.radarMeta.patch+')':''):(SAMPLE?' esquema táctico orientativo (no es el radar oficial)':' sin radar oficial (zonas orientativas)'))+(DEMO_STATE.view==='points'||DEMO_STATE.layer==='util'?' · pasa el ratón por un punto':'')+'</div></div>'+
    '<div style="display:grid;gap:16px;align-content:start"><div class="glass rv"><div class="card-h"><h2>Highlights</h2><span class="tag"><b>'+HLS.length+'</b> · clic = reproducir</span></div><div class="hl">'+
    (HLS.length?HLS.map((h,i)=>'<button class="hli" data-h="'+i+'"'+(h.replay?'':' disabled')+'><span class="ty '+tyc(h.type)+'">'+h.type+'</span><div class="d">'+h.detail+'<small>'+cap(h.mapName.replace('de_',''))+' · ronda '+h.round+(h.weapons.length?' · '+h.weapons.map(wn).join(', '):'')+'</small></div><span class="sd '+h.side+'">'+h.side+'</span><span class="play">'+(h.replay?'▶':'—')+'</span></button>').join(''):'<div class="mu">Sin highlights en estas demos.</div>')+'</div></div>'+
    (DEMO_STATE.layer==='util'?utilCard(ds,map):'<div class="glass rv"><div class="card-h"><h2>Kills por arma · '+map+'</h2></div><div class="wps">'+
