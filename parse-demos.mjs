@@ -10,7 +10,8 @@ import crypto from 'crypto';
 import { createRequire } from 'module';
 import { toRadar } from './maps.mjs';
 import { TICKRATE, OVERPEEK_TICKS, OVERPEEK_RADIUS, UNUSED_UTIL_AFTER, NOFIRE_WINDOW, dist3d, unitsToMeters, normWeapon, isGrenadeOrKnife,
-  analyzeRound, classifyBuy, coordinationFlag, aggregate, emptyTotals, addRound, mergeTotals } from './lib/analysis.mjs';
+  analyzeRound, classifyBuy, coordinationFlag, aggregate, emptyTotals, addRound, mergeTotals,
+  MEASURED_FUSE_TICKS, DEFUSE_S, analyzePostPlant, emptyPostplant, addPostplantRound, mergePostplant, summarizePostplant } from './lib/analysis.mjs';
 
 const require = createRequire(import.meta.url);
 const DEMOS = 'demos';
@@ -135,7 +136,8 @@ function parseOne(file) {
   const mapKey = map.replace(/^de_/, '');
   let ev = dp.parseEvents(fp, ['player_death', 'player_hurt', 'round_start', 'round_end', 'round_freeze_end',
     'smokegrenade_detonate', 'flashbang_detonate', 'inferno_startburn', 'hegrenade_detonate', 'player_blind',
-    'smokegrenade_expired', 'inferno_expire', 'weapon_fire', 'bomb_planted', 'bomb_dropped', 'bomb_pickup', 'bomb_defused'], ['X', 'Y', 'Z', 'team_num'], []);
+    'smokegrenade_expired', 'inferno_expire', 'weapon_fire', 'bomb_planted', 'bomb_dropped', 'bomb_pickup', 'bomb_defused',
+    'bomb_exploded', 'bomb_begindefuse', 'bomb_abortdefuse'], ['X', 'Y', 'Z', 'team_num', 'last_place_name'], []);   // bomb_abortdefuse no siempre se emite: nada depende de él
   if (!Array.isArray(ev)) ev = Object.values(ev || {});
   ev.sort((a, b) => (a.tick ?? 0) - (b.tick ?? 0));
   const starts = ev.filter(e => e.event_name === 'round_start').map(e => e.tick);
@@ -153,6 +155,12 @@ function parseOne(file) {
   const want = new Set();
   { let pe = -1; for (const en of ends) { const t0 = Math.max(-1, ...starts.filter(x => x < en.tick && x > pe)); pe = en.tick; if (t0 < 0) continue; want.add(Math.max(t0, ...freezeEnds.filter(t => t > t0 && t <= en.tick))); } }
   for (const e of ev) if (e.event_name === 'player_death' && String(get(e, 'user_steamid')) === me) want.add(e.tick - 1);
+  for (const e of ev) if (e.event_name === 'bomb_planted') want.add(e.tick);   // vivos en el momento del plant
+  // Mecha real de esta demo: mediana de planted -> exploded
+  const fuses = ev.filter(e => e.event_name === 'bomb_exploded').map(x => { const p = ev.filter(e => e.event_name === 'bomb_planted' && e.tick < x.tick).pop(); return p ? x.tick - p.tick : null; }).filter(Boolean).sort((a, b) => a - b);
+  const fuseTicks = fuses.length ? (fuses[(fuses.length - 1) >> 1] + fuses[fuses.length >> 1]) / 2 : MEASURED_FUSE_TICKS;
+  const postplant = emptyPostplant();
+  postplant.fuseS = +(fuseTicks / TICKRATE).toFixed(1);
   const snap = new Map();
   try {
     let tr = dp.parseTicks(fp, ['X', 'Y', 'Z', 'health', 'team_num', 'active_weapon_name', 'inventory', 'balance', 'current_equip_value'], [...want]);
@@ -267,6 +275,38 @@ function parseOne(file) {
     }
     out.roundsDetail.push({ round: roundNo, side, won: winner ? winner === myTeam : null, kills: myKillEvs.length, assists: my.a, died: !!myDeath, survived: !myDeath, kast: my.kast, dmg: Math.round(my.dmg),
       deathT: myDeath ? +((myDeath.tick - live) / TICKRATE).toFixed(1) : null, dur, opening, traded, tradeKills, mateDeaths, utilDmg: Math.round(utilDmg), clutch: clutchN || 0, econ, err });
+    // ---- Post-plant / retake ----
+    const planted = re.find(e => e.event_name === 'bomb_planted' && e.tick >= live);
+    if (planted) {
+      const exploded = re.find(e => e.event_name === 'bomb_exploded'), defused = re.find(e => e.event_name === 'bomb_defused');
+      const defuses = re.filter(e => e.event_name === 'bomb_begindefuse').map(e => ({ tick: e.tick, id: idOf(e, 'user'), kit: !!e.haskit }));
+      const plantRows = (snap.get(planted.tick) || []).filter(r => teamOf(r.team_num));
+      const before = dEv.filter(d => d.tick <= planted.tick);
+      const aliveOf = t => (plantRows.length ? plantRows.filter(r => teamOf(r.team_num) === t && num(r.health) > 0).length : 5 - before.filter(d => teamOf(get(d, 'user_team_num')) === t).length);
+      const meRow = plantRows.find(r => String(r.steamid) === me);
+      const reason = String(get(end, 'reason') ?? '');
+      // is_defusing solo hace falta para distinguir pérdidas por no llevar kit: se muestrea cada STEP durante los 5 s de cada intento sin kit
+      let defusingSamples = null;
+      const noKit = defuses.filter(x => !x.kit);
+      if (side === 'CT' && exploded && noKit.length) {
+        const ticks = [];
+        for (const x of noKit) for (let t = x.tick; t <= x.tick + DEFUSE_S.kit * TICKRATE; t += STEP) ticks.push(t);
+        try {
+          let rows = dp.parseTicks(fp, ['is_defusing'], ticks);
+          if (!Array.isArray(rows)) rows = Object.values(rows || {});
+          if (rows.some(r => typeof r.is_defusing === 'boolean')) {
+            defusingSamples = new Map();
+            for (const r of rows) { if (!defusingSamples.has(r.tick)) defusingSamples.set(r.tick, new Set()); if (r.is_defusing) defusingSamples.get(r.tick).add(String(r.steamid)); }
+          }
+        } catch (err) { console.log(`\n  (is_defusing no disponible: ${err.message})`); }
+      }
+      const place = String(get(planted, 'user_last_place_name') ?? '').match(/bombsite ?([ab])/i);
+      addPostplantRound(postplant, analyzePostPlant({ round: roundNo, live, side, me, plant: { tick: planted.tick, site: place ? place[1].toUpperCase() : null, by: idOf(planted, 'user') },
+        explodeTick: exploded ? exploded.tick : null, defuse: defused ? { tick: defused.tick, by: idOf(defused, 'user') } : null, endTick: end.tick, winner, reason,
+        deaths: ndeaths, defuses, alive: { T: aliveOf(2), CT: aliveOf(3) }, meAlive: meRow ? num(meRow.health) > 0 : !before.some(d => idOf(d, 'user') === me),
+        myFireTicks: re.filter(e => e.event_name === 'weapon_fire' && idOf(e, 'user') === me && !isGrenadeOrKnife(e.weapon)).map(e => e.tick), defusingSamples, fuseTicks }));
+    }
+
     // Marca cada kill/muerte de esta ronda para el análisis por zonas, distancias y errores
     for (const d of out.deaths) if (d.round === roundNo) { d.opening = opening === 'death'; d.traded = traded; d.myWeapon = myW; d.err = Object.entries(err).filter(([, v]) => v).map(([k]) => k); }
     const firstMyKill = out.kills.find(k => k.round === roundNo);
@@ -335,6 +375,7 @@ function parseOne(file) {
   const othersTotals = emptyTotals(); lobby.forEach(p => mergeTotals(othersTotals, p.totals));
   const fmt = (t) => { const a = aggregate(t); return { totals: t, rounds: a.rounds, kd: r4(a.kd), adr: r4(a.adr), hs: r4(a.hs), kast: r4(a.kast), entry: r4(a.entry), trade: r4(a.trade), surv: r4(a.surv) }; };
   out.lobbyBenchmarks = { me: fmt(meTotals), others: fmt(othersTotals), players: [...lobby.values()].sort((x, y) => (y.mate - x.mate) || x.alias.localeCompare(y.alias)).map(p => ({ alias: p.alias, mate: p.mate, ...fmt(p.totals) })) };
+  out.postplant = postplant;
   return out;
 }
 
@@ -363,5 +404,8 @@ fs.mkdirSync('data', { recursive: true });
 const poolOf = side => demos.reduce((t, d) => mergeTotals(t, (d.lobbyBenchmarks && d.lobbyBenchmarks[side].totals) || emptyTotals()), emptyTotals());
 const mkPool = side => { const t = poolOf(side), a = aggregate(t); return { totals: t, rounds: a.rounds, kd: r4(a.kd), adr: r4(a.adr), hs: r4(a.hs), kast: r4(a.kast), entry: r4(a.entry), trade: r4(a.trade), surv: r4(a.surv) }; };
 const lobbyBenchmarks = { demos: demos.length, rounds: poolOf('others').rounds / 9 | 0, me: mkPool('me'), others: mkPool('others') };
-fs.writeFileSync(OUT, JSON.stringify({ generated: new Date().toISOString(), steamid: me, lobbyBenchmarks, demos }));
+// Post-plant agregado de todas las demos, con proporciones y supervivencia ya calculadas
+const postplant = { ...summarizePostplant(demos.reduce((t, d) => (d.postplant ? mergePostplant(t, d.postplant) : t), emptyPostplant())),
+  demos: demos.length, totalRounds: demos.reduce((s, d) => s + d.rounds, 0) };
+fs.writeFileSync(OUT, JSON.stringify({ generated: new Date().toISOString(), steamid: me, lobbyBenchmarks, postplant, demos }));
 console.log(`\nGuardado ${OUT} (${demos.length}/${files.length} demos)`);

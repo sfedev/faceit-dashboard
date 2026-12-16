@@ -13,7 +13,6 @@ import { lobby } from './lib/lobby.mjs';
 import { handle as manage } from './manage.mjs';
 
 const port = +process.argv[2] || 5177;
-const TYPES = { '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json' };
 const gsi = new Gsi(); gsi.startHeartbeat();
 const env = k => process.env[k] || (fs.existsSync('.env') ? ((fs.readFileSync('.env', 'utf8').match(new RegExp('^' + k + '=(.+)$', 'm')) || [])[1] || '').trim() : '');
 const json = (res, code, o) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
@@ -48,10 +47,10 @@ export const server = http.createServer(async (req, res) => {
       try { return json(res, 200, pid ? await lobby(pid, map) : { error: 'Falta data/raw.json (npm run fetch)' }); } catch (e) { return json(res, 200, { error: e.message }); }
     }
     if (u.pathname === '/manage' || MANAGE_API.test(u.pathname)) return manage(req, res);
-    let p = decodeURIComponent(u.pathname); if (p === '/') p = '/dashboard.html';
-    const f = path.join(process.cwd(), p);
-    if (!f.startsWith(process.cwd()) || p.includes('..') || /(^|[\\/])(\.env|node_modules|demos)([\\/]|$)/.test(p) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end('404'); }
-    res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); res.end(fs.readFileSync(f));
+    // Estáticos por lista blanca: el dashboard es autocontenido. (Filtrar por nombre no vale: Windows no distingue mayúsculas.)
+    const file = u.pathname === '/' || u.pathname === '/dashboard.html' ? path.join(process.cwd(), 'dashboard.html') : null;
+    if (!file || !fs.existsSync(file)) { res.writeHead(404); return res.end('404'); }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(fs.readFileSync(file));
   } catch (e) { if (!res.headersSent) json(res, 400, { error: e.message }); else res.end(); }
 });
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)

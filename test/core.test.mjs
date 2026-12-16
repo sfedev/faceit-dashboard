@@ -230,7 +230,8 @@ test('servidor local: /api/gsi exige token, el SSE emite el estado y el simulado
     assert.equal((await fetch(base + '/api/gsi/simulate', { method: 'POST', body: '{}' })).status, 403, 'sin cabecera propia (CSRF)');
     const code = await new Promise(r => http.get({ host: '127.0.0.1', port, path: '/', headers: { Host: 'evil.example' } }, x => { x.resume(); r(x.statusCode); }));
     assert.equal(code, 403, 'Host ajeno (DNS rebinding)');
-    assert.equal((await fetch(base + '/.env')).status, 404);
+    for (const ruta of ['/.env', '/.ENV', '/.Env', '/.env::$DATA', '/data/raw.json', '/.git/config']) assert.equal((await fetch(base + ruta)).status, 404, ruta);
+    assert.equal((await fetch(base + '/')).status, fs.existsSync('dashboard.html') ? 200 : 404);
   } finally { gsi.stopSim(); server.closeAllConnections?.(); server.close(); }
 });
 

@@ -7,6 +7,7 @@ import fs from 'fs';
 import path from 'path';
 import { MAPS } from './maps.mjs';
 import { ZONES } from './zones.mjs';
+import { buildInsights } from './lib/insights.mjs';
 
 const d = JSON.parse(fs.readFileSync('data/raw.json', 'utf8'));
 const num = v => +v;
@@ -20,8 +21,10 @@ const data = {
     map: x.Map.replace('de_', ''), win: num(x.Result), k: num(x.Kills), d: num(x.Deaths), a: num(x.Assists),
     adr: num(x.ADR), hs: num(x['Headshots %']), kd: num(x['K/D Ratio']), t: x['Match Finished At'],
     mk: num(x['Triple Kills']) + 2 * num(x['Quadro Kills']) + 3 * num(x['Penta Kills']),
-    score: x.Score, rounds: num(x.Rounds)
+    // `Score` de FACEIT no va en orden mío/rival: se reconstruye desde Final Score (mis rondas)
+    score: num(x['Final Score']) + ' / ' + (num(x.Rounds) - num(x['Final Score'])), rounds: num(x.Rounds)
   })).sort((a, b) => a.t - b.t),
+  insights: buildInsights(d),   // sinergia, mitades y mapas (de terceros solo sale el nick)
   demos: null,
   maps: MAPS,
   zones: ZONES,

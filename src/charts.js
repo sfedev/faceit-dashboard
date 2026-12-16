@@ -128,18 +128,20 @@ function renderMaps(){
   const extra=[...new Set(M.map(m=>m.map))].filter(k=>!POOL.includes(k)&&M.filter(m=>m.map===k).length>=3);
   const list=[...POOL,...extra].map(k=>{ const v=by[k]||[]; return {k,v,n:v.length,wr:avg(v.map(m=>m.win)),kd:avg(v.map(m=>m.kd)),adr:avg(v.map(m=>m.adr)),w:v.filter(m=>m.win).length}; })
     .sort((a,b)=>(b.n>0)-(a.n>0)||(b.n>=8?b.wr:-1)-(a.n>=8?a.wr:-1)||b.n-a.n);
+  const life={}; ((D.insights&&D.insights.maps&&D.insights.maps.cards)||[]).forEach(c=>life[c.map]=c);
   $('#maps').innerHTML=list.map((r,idx)=>{
+    const lc=life[r.k]||life['de_'+r.k];
     const mc=(MAPS[r.k]||{c:'#8a93a3'}).c;
     let st,cls,sc=mc;
     if(!r.n){st='SIN DATOS';cls='low'} else if(r.n<8){st='POCOS DATOS';cls='low'}
     else if(r.wr>=.58){st='FUERTE';cls='strong';sc='#00e5ff'} else if(r.wr<.5){st='A MEJORAR';cls='weak';sc='#ff4d5e'} else {st='ESTABLE';cls='mid';sc='#eab308'}
     const on=Math.round(r.wr*10);
     return '<button class="mapc rv'+(r.n?'':' nodata')+'" style="--mc:'+mc+';--sc:'+sc+';--d:'+(idx*60)+'ms" aria-expanded="false">'+
-      '<div class="top"><span class="nm">'+r.k+'</span><span class="st '+cls+'">'+st+'</span></div>'+
+      '<div class="top"><span class="nm">'+r.k+insFlagSummary(lc)+'</span><span class="st '+cls+'">'+st+'</span></div>'+
       '<div class="wr"><b>'+(r.n?N(r.wr*100,0,'%'):'—')+'</b><span>'+(r.n?r.w+'W – '+(r.n-r.w)+'L':'0 partidas')+'</span></div>'+
       '<div class="segs">'+Array.from({length:10},(_,i)=>'<i class="'+(r.n&&i<on?'on':'')+'" style="--i:'+i+'"></i>').join('')+'</div>'+
       '<div class="stats"><span>K/D <b>'+(r.n?f(r.kd):'—')+'</b></span><span>ADR <b>'+(r.n?f(r.adr,0):'—')+'</b></span><span><b>'+r.n+'</b> part.</span></div>'+
-      '<div class="more"><div><div class="pills">'+r.v.slice(-12).reverse().map(m=>'<span class="pill '+(m.win?'w':'l')+'" title="'+m.k+'/'+m.d+' · '+m.score+'">'+(m.win?'W':'L')+'</span>').join('')+'</div></div></div></button>';
+      '<div class="more"><div><div class="pills">'+r.v.slice(-12).reverse().map(m=>'<span class="pill '+(m.win?'w':'l')+'" title="'+m.k+'/'+m.d+' · '+m.score+'">'+(m.win?'W':'L')+'</span>').join('')+'</div>'+insMapDetail(lc)+'</div></div></button>';
   }).join('');
   $('#maps').querySelectorAll('.mapc').forEach(b=>b.addEventListener('click',()=>b.setAttribute('aria-expanded',b.getAttribute('aria-expanded')!=='true')));
   reveal($('#maps')); numbers($('#maps'));
@@ -169,6 +171,110 @@ function renderCoach(){
    '<div class="glass rv"><div class="card-h"><h2>Plan de mejora</h2></div><div class="tips">'+
    t.map(x=>'<div class="tp '+x[0]+'"><span class="tg">'+x[1]+'</span><p>'+x[2]+'</p></div>').join('')+'</div></div>';
   reveal($('#coach')); numbers($('#coach'));
+}
+
+/* ================= Insights: sinergia, mitades y mapas (todo el historial, sin filtro) ================= */
+const insPct = v => v==null?'—':Math.round(v*100)+'%';
+function insSigned(v,dp=0){ if(v==null||!isFinite(v)) return '—'; const s=Math.abs(v).toFixed(dp); return (+s===0?'±':v>0?'+':'−')+s; }
+const insNum = (v,dp) => v==null?'—':f(v,dp);
+/** Proporción P del JSON: 'hide' → —, 'count' → w/n, 'pct' → porcentaje con IC */
+function insProp(p,countOnly){
+  if(!p||!p.n||p.show==='hide') return '<b class="mu">—</b>';
+  if(countOnly||p.show==='count'||p.p==null) return '<b>'+p.w+'/'+p.n+'</b>';
+  return '<b title="'+p.w+' de '+p.n+'">'+insPct(p.p)+'</b><small>IC '+Math.round(p.lo*100)+'–'+Math.round(p.hi*100)+'</small>';
+}
+const INS_VERDICT={'mejor':['up','Mejor'],'peor':['dn','Peor'],'sin-diferencia':['eq','Sin diferencia'],'muestra-insuficiente':['eq','Muestra insuf.']};
+function insBadge(v){ const x=INS_VERDICT[v]; return x?'<span class="vd '+x[0]+'">'+x[1]+'</span>':''; }
+function insDelta(dw,wr){
+  if(!dw||!wr||wr.show!=='pct') return '<span class="mu">—</span>';
+  return '<b>'+insSigned(dw.d*100)+' pp</b><span class="sm">IC '+insSigned(dw.lo*100)+' a '+insSigned(dw.hi*100)+'</span>';
+}
+function insPerson(m){ return '<span class="who"><span class="av" aria-hidden="true">'+htmlSafe(m.initials||m.alias)+'</span><span>'+htmlSafe(m.nick||m.alias)+'</span></span>'; }
+/** Fila común de las tablas de sinergia: nombre | partidas | WR | K/D | ADR | Δ WR */
+function insRow(name,s,extra){
+  const o=extra||{}, showD=s.wr&&s.wr.show==='pct';
+  return '<tr class="'+(o.cls||'')+'"><td>'+name+'</td><td>'+s.n+(o.sub?'<span class="sm">'+o.sub+'</span>':'')+'</td><td class="ci">'+insProp(s.wr)+'</td>'+
+    '<td>'+insNum(s.kd,2)+(showD&&o.dkd!=null?'<span class="sm">'+insSigned(o.dkd,2)+'</span>':'')+'</td>'+
+    '<td>'+insNum(s.adr,0)+(showD&&o.dadr!=null?'<span class="sm">'+insSigned(o.dadr,0)+'</span>':'')+'</td>'+
+    '<td>'+(o.ref?'<span class="mu">referencia</span>':insDelta(s.deltaWr,s.wr)+(o.verdict?'<span class="sm">'+insBadge(o.verdict)+'</span>':''))+'</td></tr>';
+}
+function insTable(first,delta,rows){
+  return '<div class="ztb ins-tb"><table><thead><tr><th>'+first+'</th><th>Part.</th><th>Win rate</th><th>K/D</th><th>ADR</th><th>'+delta+'</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+}
+/** Agrupa compañeros "no separables" (Jaccard ≥ 0.8), respetando el orden original */
+function insGroups(mates){
+  const by={}; mates.forEach(m=>by[m.alias]=m); const seen=new Set(), out=[];
+  const linked=m=>mates.filter(o=>o!==m&&((m.overlap||[]).some(x=>x.alias===o.alias&&x.jaccard>=.8)||(o.overlap||[]).some(x=>x.alias===m.alias&&x.jaccard>=.8)));
+  mates.forEach(m=>{ if(seen.has(m.alias)) return; const g=[], q=[m]; seen.add(m.alias);
+    while(q.length){ const c=q.shift(); g.push(c); linked(c).forEach(o=>{ if(!seen.has(o.alias)&&by[o.alias]){ seen.add(o.alias); q.push(o); } }); }
+    out.push(g); });
+  return out;
+}
+function renderSynergy(){
+  const host=$('#insSyn'); if(!host) return; const S=D.insights&&D.insights.synergy;
+  const empty=t=>{ host.innerHTML='<div class="glass rv"><div class="mu">'+t+'</div></div>'; };
+  if(!S||!S.soloq){ empty('Sin datos de sinergia en esta compilación.'); return; }
+  const w=S.window||{}, my=t=>t?new Date(t).toLocaleDateString('es-ES',{month:'short',year:'numeric'}):'';
+  $('#insSynScope').innerHTML='todo el historial · <b>'+(w.matches??'—')+'</b> partidas'+(w.from?' · '+my(w.from)+' – '+my(w.to):'')+' · no sigue el filtro';
+  const mates=S.mates||[], lineups=S.lineups||[], byAlias={}; mates.forEach(m=>byAlias[m.alias]=m);
+  if(!mates.length){ empty('Ningún compañero llega a '+(S.minTogether||3)+' partidas juntos: no hay sinergia que medir.'); return; }
+  const compl=S.baseline==='complement', dLab=compl?'Δ WR vs sin él':'Δ WR vs SoloQ';
+  const solo=insRow('SoloQ',S.soloq,{cls:'ref',ref:!compl});
+  const any=S.withAnyHabitual?insRow('Con algún habitual',S.withAnyHabitual,{cls:'ref'}):'';
+  const lineRows=lineups.map(l=>insRow('<span class="ins-lineup">'+(l.members||[]).map(a=>insPerson(byAlias[a]||{alias:a})).join('')+'</span>',l,{verdict:l.verdict})).join('');
+  const mateRows=insGroups(mates).map(g=>{
+    const rows=g.map(m=>insRow(insPerson(m),m,{cls:g.length>1?'grp':'',sub:m.soloWith!=null?'sin otros: '+m.soloWith:'',dkd:m.deltaKd,dadr:m.deltaAdr,verdict:m.verdict})).join('');
+    return (g.length>1?'<tr class="ins-g"><td colspan="6"><b>No separables</b> · casi siempre juegan juntos: sus cifras salen prácticamente de las mismas partidas</td></tr>':'')+rows; }).join('');
+  const raw=S.withAnyHabitual&&S.withAnyHabitual.wr&&S.withAnyHabitual.wr.p!=null&&S.soloq.wr.p!=null?S.withAnyHabitual.wr.p-S.soloq.wr.p:null;
+  const strat=S.stratified&&S.stratified.d!=null?S.stratified.d:null, lb=S.lobby;
+  const notes=[];
+  if(raw!=null||strat!=null) notes.push('<b>Tiempo:</b> con habitual − SoloQ = '+insSigned(raw==null?null:raw*100)+' pp en bruto y '+insSigned(strat==null?null:strat*100)+' pp comparando dentro de '+((S.stratified&&S.stratified.blocks)||4)+' bloques temporales.');
+  if(lb&&lb.stack&&lb.soloq) notes.push('<b>Lobby:</b> nivel medio rival '+insNum(lb.stack.enemyLvl,1)+' con stack y '+insNum(lb.soloq.enemyLvl,1)+' en SoloQ; compañeros '+insNum(lb.stack.mateLvl,1)+' y '+insNum(lb.soloq.mateLvl,1)+'. Las diferencias no son causales.');
+  notes.push('<b>Umbral:</b> habitual = '+(S.minTogether||3)+' o más partidas juntos, definido con estos mismos datos. La API no da grupos: un amigo con 1–2 partidas cuenta como SoloQ. No compares compañeros entre sí.');
+  if(compl) notes.push('<b>Referencia:</b> hay pocas partidas SoloQ, así que cada Δ compara contra las partidas sin ese compañero.');
+  host.innerHTML='<div class="ins-stack">'+
+    (lineRows?'<div class="glass rv"><div class="card-h"><h2>Por alineación</h2><span class="tag">con 3+ partidas</span></div>'+insTable('Alineación',compl?'Δ WR vs ref.':'Δ WR vs SoloQ',solo+any+lineRows)+'</div>':'')+
+    '<div class="glass rv"><div class="card-h"><h2>Por compañero</h2><span class="tag"><b>'+mates.length+'</b> habituales</span></div>'+insTable('Compañero',dLab,solo+mateRows)+
+    '<ul class="ins-notes">'+notes.map(n=>'<li>'+n+'</li>').join('')+'</ul></div></div>';
+  reveal(host);
+}
+const INS_HALF={'slow-starter':['am','Arranque lento','Rindes mejor en la 2ª mitad que en la 1ª.'],'fade':['rd','Te desinflas','Rindes peor en la 2ª mitad que en la 1ª.'],'neutral':['cy','Sin patrón claro','No hay un efecto de mitad suficientemente claro.'],'insuficiente':['mu','Muestra insuficiente','Faltan partidas para dar un veredicto.']};
+function renderHalves(){
+  const host=$('#insHalf'); if(!host) return; const H=D.insights&&D.insights.halves;
+  if(!H||!H.d||!H.nValid){ host.innerHTML='<div class="glass rv"><div class="mu">Sin datos por mitades en esta compilación.</div></div>'; return; }
+  $('#insHalfScope').innerHTML='todo el historial · <b>'+H.nValid+'</b> de '+H.nTotal+' partidas · no sigue el filtro';
+  const v=INS_HALF[H.verdict]||INS_HALF.insuficiente, d=H.d, ot=H.ot||{n:0}, ex=H.excluded||{};
+  const kv=(a,b)=>'<div class="ins-kv"><span>'+a+'</span><span>'+b+'</span></div>';
+  const otTxt=!ot.n?'Sin partidas con prórroga.':ot.lo>.5?'Por encima del 50%.':ot.hi<.5?'Por debajo del 50%.':'Sin evidencia de diferencia frente al 50%.';
+  host.innerHTML='<div class="grid g2 ins-half">'+
+    '<div class="glass rv"><div class="card-h"><h2>1ª frente a 2ª mitad</h2><span class="vd '+v[0]+'">'+v[1]+'</span></div>'+
+    '<div class="ins-big '+v[0]+'">'+(H.verdict==='insuficiente'&&d.n<2?'—':insSigned(d.mean*12,2))+'<small>rondas por cada 12 (2ª − 1ª)</small></div>'+
+    '<div class="ins-sub">'+v[2]+(d.lo==null?'':' IC 95%: '+insSigned(d.lo*12,2)+' a '+insSigned(d.hi*12,2)+'.')+'</div>'+
+    kv('Rondas ganadas 1ª mitad','<b>'+insPct(H.r1)+'</b><small>neto '+insSigned(H.diff1Per12,2)+' / 12</small>')+
+    kv('Rondas ganadas 2ª mitad','<b>'+insPct(H.r2adj)+'</b><small>neto '+insSigned(H.diff2Per12,2)+' / 12</small>')+
+    '<div class="legend">2ª mitad ajustada: en tiempo reglamentario se quita la última ronda. La API no dice en qué bando empezaste (factor de confusión).'+((ex.incomplete||0)+(ex.shortHalf||0)?' Excluidas: '+((ex.incomplete||0)+(ex.shortHalf||0))+'.':'')+'</div></div>'+
+    '<div class="glass rv"><div class="card-h"><h2>Prórrogas</h2><span class="tag"><b>'+ot.n+'</b> partidas</span></div>'+
+    '<div class="ins-big">'+(ot.n?(ot.show==='count'?ot.w+'/'+ot.n:insPct(ot.p)):'—')+'<small>win rate en OT</small></div>'+
+    '<div class="ins-sub">'+otTxt+(ot.n&&ot.show!=='count'?' IC 95%: '+insPct(ot.lo)+' a '+insPct(ot.hi)+'.':'')+'</div>'+
+    (ot.n?kv('Partidas ganadas','<b>'+ot.w+'/'+ot.n+'</b>')+kv('Rondas de prórroga ganadas','<b>'+ot.roundsWon+'/'+ot.roundsPlayed+'</b>'):'')+'</div></div>';
+  reveal(host);
+}
+const INS_METRICS={clutch1v1:'Clutch 1v1',clutch1v2:'Clutch 1v2',entryRate:'Entry (% rondas)',entrySuccess:'Entry ganado',flashSuccess:'Flash con éxito',sniperShare:'Kills con sniper'};
+const INS_EXTRA={wr:'Win rate',hs:'Headshot %',kd:'K/D',adr:'ADR'};
+function insFlagSummary(c){
+  const fl=(c&&c.flags)||[], up=fl.filter(x=>x.dir==='+').length, dn=fl.filter(x=>x.dir==='-').length;
+  return (up?'<i class="mf up" title="Métricas lifetime por encima del resto de mapas">+'+up+'</i>':'')+(dn?'<i class="mf dn" title="Métricas lifetime por debajo del resto de mapas">−'+dn+'</i>':'');
+}
+function insMapDetail(c){
+  if(!c) return '';
+  const fl={}; (c.flags||[]).forEach(x=>fl[x.metric]=x);
+  const mark=k=>fl[k]?'<i class="mf '+(fl[k].dir==='+'?'up':'dn')+'" title="'+(fl[k].dir==='+'?'Por encima':'Por debajo')+' del resto de mapas">'+(fl[k].dir==='+'?'+':'−')+'</i>':'';
+  const row=(lab,val)=>'<div class="ins-kv"><span>'+lab+'</span><span>'+val+'</span></div>';
+  const extra=Object.keys(INS_EXTRA).filter(k=>fl[k]).map(k=>row(INS_EXTRA[k]+mark(k),k==='kd'||k==='adr'?'<b>'+insNum(c[k],k==='kd'?2:0)+'</b>':insProp(c[k],c.insufficient))).join('');
+  const sp=c.sniperPerRound;
+  return '<div class="ins-map"><div class="ins-h">Lifetime 5v5 · '+c.matches+' part.'+(c.insufficient?' · solo conteos':'')+'</div>'+extra+
+    Object.keys(INS_METRICS).map(k=>row(INS_METRICS[k]+mark(k),insProp(c[k],c.insufficient))).join('')+
+    (sp&&sp.rounds?row('Sniper kills / ronda','<b>'+(c.insufficient||sp.rate==null?sp.k+'/'+sp.rounds:f(sp.rate,2))+'</b>'):'')+'</div>';
 }
 
 /* ================= Últimas partidas ================= */

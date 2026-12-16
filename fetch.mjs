@@ -15,4 +15,3 @@ for(let off=0;off<400;off+=100){
 let hist=[]; try{ hist=(await get(`/players/${pid}/history?game=cs2&limit=100`)).items }catch(e){}
 fs.writeFileSync('data/raw.json',JSON.stringify({player,stats,matches:items.map(i=>i.stats),history:hist},null,1));
 console.log('matches',items.length,'history',hist.length);
-console.log(JSON.stringify(items[0]?.stats));

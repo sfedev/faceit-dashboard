@@ -129,7 +129,7 @@ section{margin-top:16px}
 .weak{color:var(--rd)}
 
 /* ---------- Map pool ---------- */
-.maps{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.maps{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;align-items:start}
 .mapc{all:unset;box-sizing:border-box;cursor:pointer;display:block;position:relative;border-radius:14px;border:1px solid var(--bd);padding:16px 16px 14px;overflow:hidden;
   background:linear-gradient(135deg,color-mix(in srgb,var(--mc) 26%,#0d1015) 0%,#0e1116 62%);transition:transform .45s var(--ease),border-color .3s,box-shadow .3s}
 .mapc::before{content:"";position:absolute;inset:0;background:radial-gradient(rgba(255,255,255,.06) 1px,transparent 1.2px) 0 0/12px 12px;opacity:.8;pointer-events:none}
@@ -396,6 +396,33 @@ body.ig-on .wrap>*:not(#hero):not(#ingame){display:none!important}
 .ztb tr.tot td{border-top:1px solid var(--bd);font-weight:800}
 .tkpi>.glass .tk-sub:last-child{margin-top:auto!important;padding-top:10px}
 
+/* ---------- Insights: sinergia, mitades, mapas lifetime y post-plant ---------- */
+.ins-stack{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.ins-tb table{min-width:560px}
+.ins-tb td{vertical-align:top}
+.ins-tb td.ci b{display:block}.ins-tb td.ci small{display:block;color:var(--mu2);font-size:10.5px;font-weight:400}
+.ins-tb tr.ref td{color:var(--mu);background:rgba(255,255,255,.025)}
+.ins-tb tr.grp td:first-child{box-shadow:inset 3px 0 var(--am)}
+.ins-tb tr.ins-g td{text-align:left;font:11.5px/1.4 var(--mono);color:var(--mu);white-space:normal}.ins-g b{color:var(--am)}
+.who{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.av{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font:800 10.5px/1 var(--mono);color:var(--cy);border:1px solid rgba(0,229,255,.4);background:rgba(0,229,255,.08)}
+.ins-lineup{display:flex;flex-wrap:wrap;gap:6px 12px;max-width:260px}
+[data-pane=rendimiento] .sec-title,[data-pane=mapas] .sec-title{flex-wrap:wrap}
+.vd{display:inline-block;font:700 9.5px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;padding:4px 6px;border-radius:5px;border:1px solid var(--bd);color:var(--mu);white-space:nowrap}
+.vd.up,.vd.cy{color:var(--cy);border-color:rgba(0,229,255,.4)}.vd.dn,.vd.rd{color:var(--rd);border-color:rgba(255,77,94,.45)}.vd.am{color:var(--am);border-color:rgba(234,179,8,.4)}
+.ins-notes{list-style:none;margin:12px 0 0;padding:12px 0 0;border-top:1px solid var(--bd);display:grid;gap:5px;font:11.5px/1.55 var(--mono);color:var(--mu)}.ins-notes b{color:var(--tx)}
+.ins-big{font:800 40px/1.1 var(--mono);margin:0 0 6px}.ins-big small{display:block;font:600 11px/1.4 var(--mono);color:var(--mu)}
+.ins-sub{color:var(--mu);font:11.5px/1.55 var(--mono);margin:6px 0 8px}
+.ins-half .legend{margin-top:10px}
+.ins-kv{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:5px 0;border-top:1px solid rgba(255,255,255,.045);font:11.5px/1.4 var(--mono);color:var(--mu)}
+.ins-kv>span:first-child{min-width:0}.ins-kv>span:last-child{text-align:right;flex:none;max-width:62%}
+.ins-kv b{color:var(--tx);font-size:12.5px}.ins-kv small{margin-left:6px;color:var(--mu2);font-size:10.5px}
+.ins-map{margin-top:12px}.ins-h{font:700 9.5px/1.4 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--mu);padding-bottom:4px}
+.mf{display:inline-block;margin-left:6px;font:800 10px/1 var(--mono);font-style:normal;letter-spacing:0;padding:2px 4px;border-radius:4px;vertical-align:middle}
+.mf.up{color:var(--cy);background:rgba(0,229,255,.12)}.mf.dn{color:var(--rd);background:rgba(255,77,94,.14)}
+.pp-sec{margin:12px 0 4px;font:700 9.5px/1.4 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--or)}
+.pp-cases{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+
 /* ================= Móvil y tablet ================= */
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .hero>*{min-width:0}.pills{flex-wrap:wrap}
@@ -444,3 +471,9 @@ img,svg,canvas{max-width:100%}
 #last .glass{overflow-x:auto;-webkit-overflow-scrolling:touch}
 #last table{min-width:380px}
 .ztb{overflow-x:auto;-webkit-overflow-scrolling:touch}
+@media(pointer:coarse){.seg-ctl button,.tabs button{box-sizing:border-box}}
+@media(max-width:560px){
+  .ins-tb table{min-width:440px}.ins-tb th,.ins-tb td{padding-left:6px;padding-right:6px}
+  .ins-lineup{flex-direction:column;flex-wrap:nowrap;gap:3px;max-width:128px}
+  .ins-tb .av{display:none}.ins-tb .who{font-size:11px}
+}

@@ -32,8 +32,15 @@ jobs:
         run: node radar-pack.mjs unpack
         env:
           PAGE_PASSWORD: ${{ secrets.PAGE_PASSWORD }}
+      # Los logs son visibles: tests y validación nunca imprimen valores de los datos. No necesitan npm ci ni secretos.
+      - name: Tests y validación de esquema
+        run: |
+          npm test
+          node validate.mjs
       - name: Compilar dashboard
         run: node build.mjs
+      - name: Verificar sintaxis del bundle
+        run: node validate.mjs bundle
       - name: Cifrar con contraseña y preparar sitio
         run: node encrypt-page.mjs
         env:

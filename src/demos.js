@@ -326,7 +326,48 @@ function tactic(demos,ds,map){
     '<div class="mu mono" style="font-size:11px;margin-top:8px">'+(SAMPLE?'<span class="am">Datos de ejemplo:</span> el esquema no es el radar oficial y las zonas no se alinean con él; usa tus demos reales.':'Zonas dibujadas a mano sobre el radar oficial: son aproximadas (editables en <span class="mono">zones.mjs</span>).')+'</div></div>'+
     '<div class="glass rv"><div class="card-h"><h2>Desglose por zona</h2><span class="tag"><b>'+ds.length+'</b> demo'+(ds.length===1?'':'s')+' · '+map+'</span></div>'+
     '<div class="ztb"><table>'+th+rows+'</table></div><div class="tins">'+ins.join('')+'</div></div></div>';
-  return head+kpis+zone+economyHtml(demos)+disciplineHtml(demos);
+  return head+kpis+zone+postplantHtml(ds,map)+economyHtml(demos)+disciplineHtml(demos);
+}
+
+/* ----- Post-plant y retake (suma de las demos del mapa seleccionado) ----- */
+function ppSum(list){
+  const add=(a,b)=>{ for(const k in b){ const v=b[k]; if(typeof v==='number') a[k]=(a[k]||0)+v; else if(Array.isArray(v)) a[k]=(a[k]||[]).concat(v); else if(v&&typeof v==='object') a[k]=add(a[k]||{},v); } return a; };
+  return list.reduce((a,p)=>add(a,{t:p.t,ct:p.ct}),{t:{},ct:{}});
+}
+/** n < 5: solo w/n · 5–9: porcentaje, IC y "muestra pequeña" · ≥ 10: porcentaje e IC */
+function ppProp(w,n){
+  w=w||0; n=n||0; if(!n) return '<b class="mu">—</b>';
+  if(n<5) return '<b>'+w+'/'+n+'</b>';
+  const p=wilson95(w,n);
+  return '<b>'+Math.round(p.p*100)+'%</b><small>'+w+'/'+n+' · IC '+Math.round(p.lo*100)+'–'+Math.round(p.hi*100)+(n<10?' · <span class="am">muestra pequeña</span>':'')+'</small>';
+}
+function postplantHtml(ds,map){
+  const have=ds.filter(d=>d.postplant&&d.postplant.t&&d.postplant.ct);
+  const head=sub=>'<div class="tac-h"><span class="eyebrow">análisis · <b>bomba</b></span><h3>Post-Plant &amp; Retake</h3><span class="mu mono" style="font-size:12px">'+sub+'</span></div>';
+  if(!have.length) return head(map)+'<div class="glass rv"><div class="mu">'+(SAMPLE?'Las demos de ejemplo no incluyen datos de post-plant.':'Estas demos no tienen datos de post-plant. Vuelve a analizarlas y recompila.')+'</div></div>';
+  const S=ppSum(have.map(d=>d.postplant)), T=S.t, C=S.ct, me=C.me||{}, fuse=have[0].postplant.fuseS||41, rounds=have.reduce((s,d)=>s+(d.rounds||0),0);
+  const kv=(a,b)=>'<div class="ins-kv"><span>'+a+'</span><span>'+b+'</span></div>';
+  const states=o=>[['adv','Con ventaja'],['even','Igualados'],['dis','En desventaja']].map(([k,l])=>{ const s=(o&&o[k])||{}; return kv(l,ppProp(s.won,s.n)); }).join('');
+  const count=(w,n)=>'<b>'+(w||0)+'/'+(n||0)+'</b>';
+  const pairs=T.surv||[], km=kmSurvival(pairs,fuse);
+  const surv=!pairs.length?'<div class="ins-sub">No estabas vivo en ningún plant T.</div>':
+    km.events>=5?kv('Supervivencia media tras plant','<b>'+f(km.rmst,1)+' s</b><small>de '+f(fuse,0)+' s · '+km.events+' muertes en '+km.n+'</small>')+kv('Vivo a los 10 / 20 / 30 s','<b>'+insPct(km.s10)+' · '+insPct(km.s20)+' · '+insPct(km.s30)+'</b>'):
+    '<div class="ins-sub">Menos de 5 muertes: casos tras el plant</div><div class="pp-cases">'+pairs.slice(0,12).map(p=>'<span class="tag">'+f(p[0],0)+' s · '+(p[1]?'<span class="rd">muerte</span>':'vivo')+'</span>').join('')+(pairs.length>12?'<span class="tag">+'+(pairs.length-12)+'</span>':'')+'</div>';
+  return head('<b>'+have.length+'</b> demo'+(have.length===1?'':'s')+' · <b>'+rounds+'</b> rondas · '+map)+
+   '<div class="tgrid eq">'+
+   '<div class="glass rv"><div class="card-h"><h2>T · Post-plant</h2><span class="tag"><b>'+(T.plants||0)+'</b> plants</span></div>'+
+    (T.plants?kv('Rondas ganadas',ppProp(T.won,T.plants))+states(T.byState)+kv('Plantadas por ti',count(T.plantedByMe,T.plants))+
+      '<div class="pp-sec">Tú · vivo en el plant en '+(T.meAliveAtPlant||0)+'</div>'+surv+
+      kv('Muertes antes de un defuse',count(T.deathsPreDefuse,T.meAliveAtPlant))+kv('… de ellas disparando (peek aprox.)',count(T.deathsPreDefuseEngaged,T.deathsPreDefuse))+kv('Muertes con &lt; 5 s de mecha (evitables)',count(T.deathsDeadTime,T.meAliveAtPlant))
+     :'<div class="mu">Sin plants como T en estas demos.</div>')+'</div>'+
+   '<div class="glass rv"><div class="card-h"><h2>CT · Retake</h2><span class="tag"><b>'+(C.plants||0)+'</b> plants rivales</span></div>'+
+    (C.plants?kv('Retakes ganados (2+ vivos)',ppProp(C.retakeWon,C.retakeEligible))+states(C.byState)+kv('Desactivadas sobre todos los plants',ppProp(C.allWon,C.plants))+
+      kv('Explosión sin intentar desactivar (save)',count(C.saved,C.plants))+
+      kv('Rondas perdidas por falta de kit',count(C.kitLossStrict,C.ctLost))+(C.kitLossProbable?kv('Falta de kit probable (sin verificar)',count(C.kitLossProbable,C.ctLost)):'')+
+      kv('Intentos de defuse sin kit',count(C.attemptsNoKit,C.defuseAttempts))+
+      '<div class="pp-sec">Tú · vivo en el plant en '+(me.aliveAtPlant||0)+'</div>'+
+      kv('Desactivadas por ti','<b>'+(me.defused||0)+'</b>')+kv('Intentos tuyos sin kit','<b>'+(me.attemptedNoKit||0)+'</b>')+kv('Perdidas por ir tú sin kit','<b>'+(me.myKitLoss||0)+'</b>')
+     :'<div class="mu">Sin plants rivales como CT en estas demos.</div>')+'</div></div>';
 }
 
 /* ================= Sección de demos ================= */
