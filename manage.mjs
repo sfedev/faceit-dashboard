@@ -16,7 +16,7 @@ fs.mkdirSync(DEMOS, { recursive: true });
 const job = { running: false, name: '', log: '', code: null };
 const run = (cmd, args) => new Promise(res => {
   job.log += `\n$ ${cmd} ${args.join(' ')}\n`;
-  const p = spawn(cmd, args, { cwd: process.cwd(), shell: process.platform === 'win32' && cmd !== 'node' });
+  const p = spawn(cmd, args, { cwd: process.cwd() });   // sin shell: git y node se resuelven solos y los argumentos con espacios llegan intactos
   p.stdout.on('data', d => job.log += d); p.stderr.on('data', d => job.log += d);
   p.on('error', e => { job.log += 'ERROR: ' + e.message + '\n'; res(1); });
   p.on('close', c => res(c ?? 1));
@@ -74,7 +74,9 @@ export const handle = async (req, res) => {
     if (req.method === 'POST' && u.pathname === '/api/publish') {
       if (!fs.existsSync('.git')) return json(res, 400, { error: 'Esta carpeta aún no es un repositorio git.' });
       const msg = 'Actualizar demos analizadas (' + new Date().toISOString().slice(0, 10) + ')';
-      const ok = await start('publicar', [['git', ['add', 'data/demos-parsed.json']], ['git', ['commit', '-m', msg, '--', 'data/demos-parsed.json'], true], ['git', ['push']]]);
+      // Los datos de demos llevan nombres de terceros: solo se suben cifrados dentro de assets/radar.pack
+      const pack = 'assets/radar.pack';
+      const ok = await start('publicar', [[process.execPath, ['radar-pack.mjs', 'pack']], ['git', ['add', pack]], ['git', ['commit', '-m', msg, '--', pack], true], ['git', ['push']]]);
       return json(res, ok ? 200 : 409, { ok });
     }
     res.writeHead(404); res.end('404');
@@ -101,7 +103,7 @@ pre{background:#07090c;border:1px solid var(--bd);border-radius:10px;padding:12p
 label{color:var(--mu);font-size:13px;display:flex;gap:6px;align-items:center}
 </style></head><body><div class="w">
 <span class="eb">gestor local · <b>demos</b></span><h1>Demos de zHqdes</h1>
-<div class="mu">Sube tus demos de FACEIT, analízalas y publica el resultado. Las demos nunca salen de tu PC: a GitHub solo se sube el resumen analizado.</div>
+<div class="mu">Sube tus demos de FACEIT, analízalas y publica el resultado. Las demos nunca salen de tu PC: a GitHub solo se sube el resumen analizado, cifrado.</div>
 <div class="card"><div id="drop"><b>Arrastra aquí tus demos</b> o haz clic para elegirlas<br><span class="mono" style="font-size:12px">.dem · .dem.zst · .dem.gz</span></div>
 <input id="file" type="file" multiple accept=".dem,.zst,.gz" hidden><div id="ups"></div></div>
 <div class="card"><div class="row"><b style="flex:1">Tus demos <span id="cnt" class="mu"></span></b>
@@ -128,7 +130,7 @@ const dz=$('#drop');dz.onclick=()=>$('#file').click();$('#file').onchange=e=>{ha
 ['dragover','dragenter'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('on')}));['dragleave','drop'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('on')}));
 dz.addEventListener('drop',e=>handle([...e.dataTransfer.files]));
 async function startJob(u){try{await api('POST',u);poll()}catch(x){alert(x.message)}}
-const analyze=()=>startJob('/api/analyze');$('#an').onclick=analyze;$('#pub').onclick=()=>{if(confirm('Se hará commit y push de data/demos-parsed.json (solo el resumen, no las demos). ¿Continuar?'))startJob('/api/publish')};
+const analyze=()=>startJob('/api/analyze');$('#an').onclick=analyze;$('#pub').onclick=()=>{if(confirm('Se cifrarán los datos en assets/radar.pack y se hará commit y push (las demos no se suben). ¿Continuar?'))startJob('/api/publish')};
 async function poll(){const j=await api('GET','/api/job');$('#jobc').hidden=false;$('#jt').textContent=j.name?('Tarea: '+j.name):'Tarea';$('#js').textContent=j.running?'en curso…':(j.code===0?'✔ terminada':'✖ con errores');const l=$('#log');const bot=l.scrollTop+l.clientHeight>=l.scrollHeight-20;l.textContent=j.log;if(bot)l.scrollTop=l.scrollHeight;await load();if(j.running)setTimeout(poll,1000)}
 load().then(j=>{if(j.job.running||j.job.name)poll()});
 </script></body></html>`;
